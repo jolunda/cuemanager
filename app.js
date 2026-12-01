@@ -209,7 +209,8 @@ function render(force){tick();const n=nowM(),r=sched(),c=S.cur,it=S.items[c],R=r
  $('tbl').innerHTML='<thead><tr class="hrow"><th class="tc">Tid</th>'+vis.map(k=>'<th style="box-shadow:inset 0 -3px '+COLC[S.cols.indexOf(k)%COLC.length]+'">'+esc(k.n)+'</th>').join('')+'</tr></thead><tbody>'+
   S.items.map((x,i)=>{const q=r[i],mv=Math.round(q.s-x.os);return '<tr class="'+(i<c?'done':'')+(i===c?' cur':'')+(i===c+1?' nx':'')+'" data-i="'+i+'"><td class="tc" data-l="Tid">'+(i===c+1?'<span class="nl">NÄSTA</span>':'')+'<span class="t">'+fmt(q.s)+'</span>'+(mv&&i>=c?'<span class="sm">plan '+fmt(x.os)+'</span>':'')+'<span class="sm">'+x.dur+' min'+(x.locked?' 🔒':'')+'</span>'+(q.clash?'<span class="sm warn">krock '+Math.round(q.clash)+'</span>':'')+'</td>'+vis.map(k=>'<td data-l="'+esc(k.n)+'">'+(k.id==='ljud'?chip(x):'')+cell(x.c[k.id])+'</td>').join('')+'</tr>'}).join('')+'</tbody>';
  $('notes').classList.toggle('hide',!S.notes);$('notesL').innerHTML=lines(S.notes).map(x=>'<li>'+esc(x)+'</li>').join('');
- $('msg').textContent=S.sample?'Exempelschema med påhittat innehåll.':'';
+ /* exempeltexten styrs här; andra meddelanden (t.ex. efter import) får stå kvar */
+ const SAMPLE='Exempelschema med påhittat innehåll.';if(S.sample)$('msg').textContent=SAMPLE;else if($('msg').textContent===SAMPLE)$('msg').textContent='';
  if(c!==lastCur){lastCur=c;const row=$('tbl').querySelector('tr.cur');if(row){const wr=document.querySelector('.sched .wrap');setTimeout(()=>{try{wr.scrollTo({top:Math.max(0,row.offsetTop-$('tbl').tHead.offsetHeight-6),behavior:'smooth'})}catch(e){}},50)}}
 }
 const ch=()=>{lastEdit++;save();render(true)};
@@ -402,7 +403,21 @@ function keywordParse(text){const items=[],notes=[];let refm=false;
   const end=String(t).match(/[-–]\s*(\d{1,2}[:.]\d{2})/);items.push({tid:t,slut:end?end[1]:null,handelse:parts[0]||'',_x:parts.slice(1)})});
  items.forEach(it=>{it.ljud=[];it.ljus=[];it.video=[];it.ovrigt=[];it._x.forEach(line=>line.split(/(?<=[.!?])\s+/).forEach(sen=>{sen=sen.replace(/^[•\-–]\s*/,'').trim();if(!sen)return;const ks=CL.filter(([,re])=>re.test(sen)).map(([k])=>k);(ks.length?ks:['ovrigt']).forEach(k=>it[k].push(sen))}));delete it._x});
  return{items,notes}}
+/* export från Körschema Live: schemat är redan tolkat av Claude och tas in som det är */
+function fromExport(text){if(!/^\s*\{/.test(text))return false;let d;try{d=JSON.parse(text)}catch(e){return 'Texten börjar som en export men är inte komplett. Kopiera hela exporten igen.'}
+ const sh=d&&d.show;if(!sh||!Array.isArray(sh.items)||!Array.isArray(sh.cols))return 'Texten är inte en export från Körschema Live.';
+ const str=o=>Object.fromEntries(Object.entries(o&&typeof o==='object'?o:{}).map(([k,v])=>[k,String(v??'')]));const seen=new Set();
+ const items=sh.items.filter(x=>x&&Number.isFinite(+x.os)).map((x,i)=>{let id=String(x.id||'i'+i);if(seen.has(id))id=uid();seen.add(id);
+  return {id,os:Math.round(+x.os),dur:Math.max(0,Math.round(+x.dur||0)),locked:!!x.locked,act:null,c:str(x.c)}});
+ if(!items.length)return 'Exporten innehåller inga programpunkter.';
+ S=std({cols:sh.cols.filter(c=>c&&c.id).map(c=>({id:String(c.id),n:String(c.n||'Kolumn')})),items,cur:0,log:[],played:[],sample:false,notes:String(sh.notes||''),hold:false,sp:S.sp,
+  orig:Object.fromEntries(items.map(x=>[x.id,{os:x.os,dur:x.dur}]))});
+ HID={};S.cols.forEach(c=>{if(isStd(c.id)&&c.id!=='p'&&!S.items.some(x=>String(x.c[c.id]||'').trim()))HID[c.id]=1});saveHid();
+ lastCur=-1;Snd.clearPrep();save();tab(0);render(true);return true}
 $('bCreate').onclick=()=>{const text=$('paste').value.trim(),msg=$('aiMsg');if(!text){msg.textContent='Klistra in ett schema först.';return}
+ const ex=fromExport(text);
+ if(ex===true){$('msg').textContent='Schemat från Körschema Live är inläst med '+S.items.length+' punkter. Lägg till ljud-cues genom att trycka på en rad.';return}
+ if(ex){msg.textContent=ex;return}
  const picks=PK.map(([k])=>k).filter(k=>PICK[k]);
  if(build(keywordParse(text),picks))$('msg').textContent='Schemat är skapat med '+S.items.length+' punkter. Kontrollera kolumnerna – tryck på en rad för att rätta.';
  else msg.textContent='Hittade inga klockslag i texten.'};

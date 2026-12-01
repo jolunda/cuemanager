@@ -74,4 +74,6 @@ spellistor som användaren själv äger eller samarbetar på.
 
 - Synk i realtid mellan enheter (Körschema Live synkade via Claude). Schemat flyttas i stället
   med filen i showmappen.
-- Claude-tolkning vid import. Importen sorterar med nyckelord, som reservvägen i Körschema Live gjorde.
+- Claude-tolkning direkt i Cuemanager. Tolka i stället kundens schema i Körschema Live-artefakten,
+  tryck **Exportera till Cuemanager** där och klistra in resultatet under **Importera**.
+  Inklistrad vanlig text sorteras med nyckelord, vilket ger sämre uppdelning.
