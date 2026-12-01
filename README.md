@@ -1,11 +1,12 @@
 # Cuemanager
 
 Körschema Live och Cueify i en app. Körschemat rullar på klockan som tidigare, och varje
-programpunkt kan få en ljud-cue: en låt från en Spotify-spellista och en starttid i låten.
+programpunkt kan få en ljud-cue: en låt från en Spotify-spellista eller en egen ljudfil från
+showmappen, med starttid.
 
 Appen är en statisk webbsida utan server. Spotify-inloggningen sker direkt i webbläsaren med
-PKCE, så ingen klienthemlighet behövs. Schema, cues och inloggning sparas bara på enheten
-(localStorage).
+PKCE, så ingen klienthemlighet behövs. Schema, cues och inloggning sparas på enheten
+(localStorage), och schemat kan dessutom sparas som fil i showmappen.
 
 ## Filer
 
@@ -14,22 +15,41 @@ PKCE, så ingen klienthemlighet behövs. Schema, cues och inloggning sparas bara
 | `index.html` | Sidans uppbyggnad |
 | `style.css` | Utseende |
 | `app.js` | Körschemat (från Körschema Live) och kopplingen till ljud-cues |
+| `showmapp.js` | Showmappen: välja mapp, hitta ljudfiler, spara och öppna schemat |
 | `spotify.js` | Spotify-inloggning och uppspelning (logiken från Cueify 0.6.3) |
 | `config.js` | Client ID för Spotify-appen (kan lämnas tomt) |
 
 ## Så används ljudet
 
 - **Nästa** startar nästa punkt. Har punkten en cue spelas låten direkt från starttiden.
-- **Mellanslag** fungerar som GO i Cueify. Spelar något pausas det, annars spelas nästa
+- **Mellanslag** fungerar som GO i Cueify. Spelar något stoppas det, annars spelas nästa
   cue som inte har spelats än, med början vid pågående punkt.
+- Startar en ny cue medan något spelar tonas det gamla ut på cirka en sekund. Spotify till
+  Spotify byter låt direkt, eftersom båda går i samma spelare.
 - När klockan startar en punkt av sig själv startas inget ljud. Cuen visas som *LJUD REDO*
   och spelas med mellanslag.
 - **◀** backar en punkt och gör cuerna efter den redo igen.
 - En låt pausas strax före slutet, så att Spotify inte fortsätter till nästa låt i spellistan.
-- Med **Förladda** laddas nästa cue pausad på starttiden med volym 0, så att GO bara
-  behöver återuppta uppspelningen.
+- Med **Förladda** laddas nästa Spotify-cue pausad på starttiden med volym 0, så att GO bara
+  behöver återuppta uppspelningen. Filer förladdas alltid och startar nästan direkt.
 
-Tryck på en rad i schemat för att välja låt och starttid (m:ss, t.ex. `1:23` eller `1:23.5`).
+Tryck på en rad i schemat för att välja källa (Spotify eller fil) och starttid
+(m:ss, t.ex. `1:23` eller `1:23.5`). Cuen visas i kolumnen Ljud/Musik.
+
+## Egna ljudfiler i showmappen
+
+1. Lägg eventets ljudfiler i en mapp, t.ex. `OneDrive\Event\Gavlecon 2026\Ljud`.
+   Undermappar i upp till tre nivåer läses. Format: mp3, wav, m4a/aac, ogg, opus, flac.
+2. Tryck **Ljud → Välj showmapp** och välj mappen. Filerna kopieras inte.
+   Nästa gång Cuemanager öppnas räcker **Återanslut showmappen** (webbläsaren frågar igen).
+3. På en punkt: välj **Fil i showmappen**, filen och start. Stopp, volym och tona in/ut är valfria.
+   **▶ Provlyssna** och **Sätt start här** hjälper att hitta rätt ställe.
+4. **Spara schemat i mappen** skriver `show.cuemanager`. På en annan dator: välj samma mapp
+   (t.ex. via OneDrive) och tryck **Öppna schemat från mappen**. Cuerna hittar filerna via namnet.
+5. **Kontrollera cues** före showen visar filer som saknas eller inte går att spela, och låtar
+   som inte finns i spellistan.
+
+Showmappen kräver Chrome eller Edge. Filerna spelas från datorns vanliga ljudutgång.
 
 ## Komma igång
 
@@ -43,14 +63,15 @@ Tryck på en rad i schemat för att välja låt och starttid (m:ss, t.ex. `1:23`
    python -m http.server 8000 --bind 127.0.0.1
    ```
 
-4. Öppna `http://127.0.0.1:8000/`, tryck **Spotify**, klistra in Client ID och logga in.
+4. Öppna `http://127.0.0.1:8000/`, tryck **Ljud** och logga in på Spotify.
 5. Hämta spellistan med showens låtar och välj vilken enhet som ska spela.
 
 Kontot behöver Spotify Premium. Så länge Spotify-appen är i utvecklingsläge måste varje
 användares e-post finnas under User Management i dashboarden, och appen kan bara läsa
 spellistor som användaren själv äger eller samarbetar på.
 
-## Inte med i version 1
+## Inte med än
 
-- Synk mellan enheter (Körschema Live synkade via Claude). Allt sparas nu per enhet.
+- Synk i realtid mellan enheter (Körschema Live synkade via Claude). Schemat flyttas i stället
+  med filen i showmappen.
 - Claude-tolkning vid import. Importen sorterar med nyckelord, som reservvägen i Körschema Live gjorde.

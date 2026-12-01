@@ -20,7 +20,7 @@
       <div class="st"><span class="pill" id="drift">I tid</span><span class="pill" id="sync">Sparas på enheten</span></div>
     </div>
     <div class="prog"><i id="prog" style="width:0"></i></div>
-    <div class="tools"><button id="bReset">Återställ tider</button><button id="bCols">Kolumner</button><button id="bImp">Importera</button><button id="bSp">Spotify</button><button id="bWake">Skärm vaken</button></div>
+    <div class="tools"><button id="bReset">Återställ tider</button><button id="bCols">Kolumner</button><button id="bImp">Importera</button><button id="bSp">Ljud</button><button id="bWake">Skärm vaken</button></div>
   </section>
   <section class="sched" id="run" aria-label="Körschema">
     <div class="wrap">
@@ -50,8 +50,20 @@
 <div class="modal" id="mEd"><div class="ed" role="dialog" aria-label="Redigera punkt">
   <div class="g2"><div><label for="eS">Start</label><input type="time" id="eS"><span class="note" id="ePlan"></span></div><div><label for="eD">Längd (min)</label><input type="number" id="eD" min="0"></div></div>
   <div class="chk"><input type="checkbox" id="eL"><label for="eL">Låst tid (t.ex. lunch, livesändning)</label></div>
-  <fieldset class="cuebox"><legend>Ljud-cue från Spotify</legend>
-    <div class="mc"><div><label for="eTr">Låt</label><select id="eTr"></select></div><div><label for="eSt">Starttid i låten (m:ss)</label><input type="text" id="eSt" inputmode="decimal" placeholder="0:00"></div></div>
+  <fieldset class="cuebox"><legend>Ljud-cue</legend>
+    <div class="srcs" role="radiogroup" aria-label="Källa"><label><input type="radio" name="eSrc" value="">Ingen</label><label><input type="radio" name="eSrc" value="sp">Spotify</label><label><input type="radio" name="eSrc" value="fil">Fil i showmappen</label></div>
+    <div id="eSpF" class="mc"><div><label for="eTr">Låt</label><select id="eTr"></select></div><div><label for="eSt">Starttid i låten (m:ss)</label><input type="text" id="eSt" inputmode="decimal" placeholder="0:00"></div></div>
+    <div id="eFilF">
+      <div><label for="eFile">Fil</label><select id="eFile"></select></div>
+      <div class="g4">
+        <div><label for="eFS">Start (m:ss)</label><input type="text" id="eFS" inputmode="decimal" placeholder="0:00"></div>
+        <div><label for="eFE">Stopp (tomt = till slutet)</label><input type="text" id="eFE" inputmode="decimal" placeholder="till slutet"></div>
+        <div><label for="eFV">Volym (%)</label><input type="number" id="eFV" min="0" max="100" step="5"></div>
+        <div><label for="eFI">Tona in (s)</label><input type="text" id="eFI" inputmode="decimal" placeholder="0"></div>
+        <div><label for="eFO">Tona ut (s)</label><input type="text" id="eFO" inputmode="decimal" placeholder="0"></div>
+      </div>
+      <div class="btns"><button id="ePrev">▶ Provlyssna</button><button id="eSet">Sätt start här</button><span class="note" id="ePos"></span></div>
+    </div>
     <p class="note" id="eCueMsg"></p>
   </fieldset>
   <div id="eCols"></div>
@@ -65,8 +77,17 @@
   <div class="btns"><button id="cAdd">+ Lägg till kolumn</button><button class="pri" id="cDone">Klar</button></div>
 </div></div>
 
-<div class="modal" id="mSp"><div class="ed" role="dialog" aria-label="Spotify">
-  <h2 style="font:700 20px 'Inter Tight';margin:0 0 4px">Spotify</h2>
+<div class="modal" id="mSp"><div class="ed" role="dialog" aria-label="Ljud">
+  <h2 class="dh">Showmapp</h2>
+  <p class="note">En mapp med eventets ljudfiler, t.ex. i OneDrive. Filerna stannar i mappen. Schemat kan sparas där också, så att showen går att öppna på en annan dator.</p>
+  <p id="fmStat"></p>
+  <div class="btns"><button id="fmPick">Välj showmapp</button><button id="fmRe" class="pri hide">Återanslut showmappen</button><button id="fmScan">Läs om filerna</button></div>
+  <div class="btns"><button id="fmSave">Spara schemat i mappen</button><button id="fmLoad">Öppna schemat från mappen</button></div>
+  <p class="note" id="fmMsg" aria-live="polite"></p>
+  <h2 class="dh">Kontroll</h2>
+  <div class="btns"><button id="ckRun">Kontrollera cues</button></div>
+  <ul id="ckList" class="cklist"></ul>
+  <h2 class="dh">Spotify</h2>
   <div id="spLogin">
     <p class="note">Ljudet spelas i Spotify-appen på den enhet du väljer. Kontot behöver Premium och måste finnas under User Management i Spotify-appens dashboard.</p>
     <div id="spCidWrap"><label for="spCid">Client ID från Spotifys dashboard</label><input type="text" id="spCid" autocomplete="off" spellcheck="false"></div>
@@ -88,6 +109,7 @@
 
 <script src="config.js"></script>
 <script src="spotify.js"></script>
+<script src="showmapp.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -117,3 +117,15 @@ code{font-size:13px;word-break:break-all}
  tr.cur td:first-child,tbody tr.nx td:first-child{box-shadow:none}tr.cur{box-shadow:inset 5px 0 var(--red)}tbody tr.nx{box-shadow:inset 6px 0 #f5b301}
  .mc{grid-template-columns:minmax(0,1fr)}
 }
+
+/* ljudfiler och showmapp */
+.dh{font:700 18px "Inter Tight";margin:16px 0 4px}.dh:first-child{margin-top:0}
+.srcs{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.srcs label{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:99px;font-size:15px;font-weight:500;color:inherit;cursor:pointer}
+.srcs input{width:18px;height:18px}
+.g4{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:8px 0}
+#eFilF>div{margin-bottom:6px}
+.chip.fil{background:light-dark(#e3e8ff,#1d2440);color:light-dark(#2a3f9e,#a9b8ff)}
+.chip.miss{background:light-dark(#fde2e0,#3a1f1d);color:var(--red)}
+.cklist{margin:6px 0 0;padding-left:1.2em;font-size:15px}.cklist li+li{margin-top:4px}.cklist .ok{color:var(--ok);list-style:none;margin-left:-1.2em}
+.cklist .bad{color:var(--red)}
