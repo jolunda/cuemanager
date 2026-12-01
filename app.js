@@ -124,7 +124,8 @@ const Snd=(()=>{
 
 /* ---------- render ---------- */
 let lastKey='',lastEdit=0,lastCur=-1;
-function chip(x){if(!x.cue)return '';const t=Snd.track(x.cue.uri);return '<span class="chip'+(S.played.includes(x.id)?' played':'')+'" title="'+esc(t?t.name+' – '+t.artist:'')+'">♪ '+esc(t?t.name:'Okänd låt')+' '+songTime(x.cue.start)+'</span>'}
+const hasCue=()=>S.items.some(x=>x.cue);
+function chip(x){if(!x.cue)return '';const t=Snd.track(x.cue.uri);return '<span class="chip'+(S.played.includes(x.id)?' played':'')+'">♪ '+esc(t?t.name+' – '+t.artist:'Okänd låt')+' · från '+songTime(x.cue.start)+'</span>'}
 function render(force){tick();const n=nowM(),r=sched(),c=S.cur,it=S.items[c],R=r[c];
  $('clock').textContent=fmt(Math.floor(n));
  $('snd').outerHTML='<div class="snd-wrap" id="snd">'+Snd.html()+'</div>';
@@ -139,14 +140,15 @@ function render(force){tick();const n=nowM(),r=sched(),c=S.cur,it=S.items[c],R=r
   $('bMain').textContent=started?'Nästa ▶':'Starta nu ▶';
   const d=nx?NR.s-nx.os:R.s-it.os,dr=$('drift');dr.textContent=Math.round(d)===0?'I tid':sgn(d)+' min mot plan';dr.className='pill'+(Math.round(d)>0?' late':Math.round(d)<0?' early':'')}
  $('bSp').classList.toggle('on',Snd.ready());
- const vis=S.cols.filter(k=>k.id==='p'||!HID[k.id]);
+ /* Ljud/Musik visas alltid när någon punkt har en Spotify-cue, eftersom cuen ligger där */
+ const vis=S.cols.filter(k=>k.id==='p'||(k.id==='ljud'&&hasCue())||!HID[k.id]);
  const key=JSON.stringify([c,r.map(x=>Math.round(x.s)),lastEdit,vis.map(v=>v.id),it&&it.act!=null,S.hold,Snd.ver()]);
  if(!force&&key===lastKey)return;lastKey=key;
  const cues=x=>{const lc=(S.cols.find(k=>lines(x.c[k.id]).length)||{}).id;const pl=lines(x.c.p).slice(1);return (pl.length?'<div class="cue"><span class="cl">Händelse</span>'+cell(pl.join('\n'))+'</div>':'')+vis.filter(k=>k.id!=='p').map(k=>{const l=lines(x.c[k.id]).slice(k.id===lc?1:0);return l.length?'<div class="cue" style="border-left-color:'+COLC[S.cols.indexOf(k)%COLC.length]+'"><span class="cl">'+esc(k.n)+'</span>'+cell(l.join('\n'))+'</div>':''}).join('')};
  if(it){const started=it.act!=null;$('nowLab').textContent=!started?'VÄNTAR':S.hold?'NU · HÅLLER':'NU';$('nowTime').textContent=fmt(R.s)+'–'+fmt(R.e)+' · '+it.dur+' min'+(it.locked?' 🔒':'');$('nowT').textContent=label(it);$('nowCues').innerHTML=cues(it)}
  else{$('nowLab').textContent='NU';$('nowTime').textContent='';$('nowT').textContent='Schemat är slut';$('nowCues').innerHTML=''}
  $('tbl').innerHTML='<thead><tr class="hrow"><th class="tc">Tid</th>'+vis.map(k=>'<th style="box-shadow:inset 0 -3px '+COLC[S.cols.indexOf(k)%COLC.length]+'">'+esc(k.n)+'</th>').join('')+'</tr></thead><tbody>'+
-  S.items.map((x,i)=>{const q=r[i],mv=Math.round(q.s-x.os);return '<tr class="'+(i<c?'done':'')+(i===c?' cur':'')+(i===c+1?' nx':'')+'" data-i="'+i+'"><td class="tc" data-l="Tid">'+(i===c+1?'<span class="nl">NÄSTA</span>':'')+'<span class="t">'+fmt(q.s)+'</span>'+(mv&&i>=c?'<span class="sm">plan '+fmt(x.os)+'</span>':'')+'<span class="sm">'+x.dur+' min'+(x.locked?' 🔒':'')+'</span>'+(q.clash?'<span class="sm warn">krock '+Math.round(q.clash)+'</span>':'')+chip(x)+'</td>'+vis.map(k=>'<td data-l="'+esc(k.n)+'">'+cell(x.c[k.id])+'</td>').join('')+'</tr>'}).join('')+'</tbody>';
+  S.items.map((x,i)=>{const q=r[i],mv=Math.round(q.s-x.os);return '<tr class="'+(i<c?'done':'')+(i===c?' cur':'')+(i===c+1?' nx':'')+'" data-i="'+i+'"><td class="tc" data-l="Tid">'+(i===c+1?'<span class="nl">NÄSTA</span>':'')+'<span class="t">'+fmt(q.s)+'</span>'+(mv&&i>=c?'<span class="sm">plan '+fmt(x.os)+'</span>':'')+'<span class="sm">'+x.dur+' min'+(x.locked?' 🔒':'')+'</span>'+(q.clash?'<span class="sm warn">krock '+Math.round(q.clash)+'</span>':'')+'</td>'+vis.map(k=>'<td data-l="'+esc(k.n)+'">'+(k.id==='ljud'?chip(x):'')+cell(x.c[k.id])+'</td>').join('')+'</tr>'}).join('')+'</tbody>';
  $('notes').classList.toggle('hide',!S.notes);$('notesL').innerHTML=lines(S.notes).map(x=>'<li>'+esc(x)+'</li>').join('');
  $('msg').textContent=S.sample?'Exempelschema med påhittat innehåll.':'';
  if(c!==lastCur){lastCur=c;const row=$('tbl').querySelector('tr.cur');if(row){const wr=document.querySelector('.sched .wrap');setTimeout(()=>{try{wr.scrollTo({top:Math.max(0,row.offsetTop-$('tbl').tHead.offsetHeight-6),behavior:'smooth'})}catch(e){}},50)}}
@@ -202,7 +204,7 @@ const addAfter=i=>{const p=S.items[i],q=p?sched()[i]:null;S.items.splice(i+1,0,{
 $('eAfter').onclick=()=>{closeEd();addAfter(ei)};$('bAdd').onclick=()=>addAfter(S.items.length-1);
 
 /* ---------- kolumner ---------- */
-function colList(){$('colList').innerHTML='<div class="colrow"><input type="checkbox" checked disabled aria-label="Tid visas alltid"><b>Tid</b><span class="note">alltid</span><span></span></div>'+S.cols.map((k,i)=>'<div class="colrow" data-id="'+k.id+'"><input type="checkbox" aria-label="Visa '+esc(k.n)+'" '+(k.id==='p'?'checked disabled':HID[k.id]?'':'checked')+'>'+(isStd(k.id)?'<b>'+esc(k.n)+'</b>':'<input type="text" value="'+esc(k.n)+'" aria-label="Namn">')+'<button data-a="up" aria-label="Flytta upp" '+(i?'':'disabled')+'>↑</button>'+(isStd(k.id)?'<span></span>':'<button data-a="del">Ta bort</button>')+'</div>').join('')}
+function colList(){$('colList').innerHTML='<div class="colrow"><input type="checkbox" checked disabled aria-label="Tid visas alltid"><b>Tid</b><span class="note">alltid</span><span></span></div>'+S.cols.map((k,i)=>'<div class="colrow" data-id="'+k.id+'"><input type="checkbox" aria-label="Visa '+esc(k.n)+'" '+(k.id==='p'||(k.id==='ljud'&&hasCue())?'checked disabled':HID[k.id]?'':'checked')+'>'+(isStd(k.id)?'<b>'+esc(k.n)+'</b>':'<input type="text" value="'+esc(k.n)+'" aria-label="Namn">')+'<button data-a="up" aria-label="Flytta upp" '+(i?'':'disabled')+'>↑</button>'+(isStd(k.id)?'<span></span>':'<button data-a="del">Ta bort</button>')+'</div>').join('')}
 $('bCols').onclick=()=>{colList();$('mCols').classList.add('on')};
 $('colList').onchange=e=>{const row=e.target.closest('.colrow');if(!row)return;const id=row.dataset.id,k=S.cols.find(c=>c.id===id);
  if(e.target.type==='checkbox'){if(e.target.checked)delete HID[id];else HID[id]=1;saveHid();render(true)}else{k.n=e.target.value.trim()||'Kolumn';ch()}};

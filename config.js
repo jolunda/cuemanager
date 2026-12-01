@@ -3,5 +3,5 @@
 // och ska aldrig in här: inloggningen använder PKCE direkt i webbläsaren.
 // Lämnas det tomt frågar appen efter det och sparar det på enheten.
 window.CM_CONFIG = {
-  spotifyClientId: ''
+  spotifyClientId: '9e0e901efff84bb79dbf6286addfbe86'
 };
