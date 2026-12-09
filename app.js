@@ -228,14 +228,26 @@ function render(force){tick();const n=nowM(),r=sched(),c=S.cur,it=S.items[c],R=r
  const cues=x=>{const lc=(S.cols.find(k=>lines(x.c[k.id]).length)||{}).id;const pl=lines(x.c.p).slice(1);return (pl.length?'<div class="cue"><span class="cl">Händelse</span>'+cell(pl.join('\n'))+'</div>':'')+vis.filter(k=>k.id!=='p').map(k=>{const l=lines(x.c[k.id]).slice(k.id===lc?1:0);return l.length?'<div class="cue" style="border-left-color:'+COLC[S.cols.indexOf(k)%COLC.length]+'"><span class="cl">'+esc(k.n)+'</span>'+cell(l.join('\n'))+'</div>':''}).join('')};
  if(it){const started=it.act!=null;$('nowLab').textContent=!started?'VÄNTAR':S.hold?'NU · HÅLLER':'NU';$('nowTime').textContent=fmt(R.s)+'–'+fmt(R.e)+' · '+it.dur+' min'+(it.locked?' 🔒':'');$('nowT').textContent=label(it);$('nowCues').innerHTML=cues(it)}
  else{$('nowLab').textContent='NU';$('nowTime').textContent='';$('nowT').textContent='Schemat är slut';$('nowCues').innerHTML=''}
+ const wr=document.querySelector('.sched .wrap'),st=wr.scrollTop;
  $('tbl').innerHTML='<thead><tr class="hrow"><th class="tc">Tid</th>'+vis.map(k=>'<th style="box-shadow:inset 0 -3px '+COLC[S.cols.indexOf(k)%COLC.length]+'">'+esc(k.n)+'</th>').join('')+'</tr></thead><tbody>'+
   S.items.map((x,i)=>{const q=r[i],mv=Math.round(q.s-x.os);const run=i<c&&x.act!=null&&q.e>n;return '<tr class="'+(i<c?(run?'run':'done'):'')+(i===c?' cur':'')+(i===c+1?' nx':'')+'" data-i="'+i+'"><td class="tc" data-l="Tid">'+(i===c+1?'<span class="nl">NÄSTA</span>':'')+(run?'<span class="nl rl">PÅGÅR</span>':'')+'<span class="t">'+fmt(q.s)+'</span>'+(mv&&i>=c?'<span class="sm">plan '+fmt(x.os)+'</span>':'')+'<span class="sm">'+x.dur+' min'+(x.locked?' 🔒':'')+'</span>'+(q.clash?'<span class="sm warn">krock '+Math.round(q.clash)+'</span>':'')+'</td>'+vis.map(k=>'<td data-l="'+esc(k.n)+'">'+(k.id==='ljud'?chip(x):'')+cell(x.c[k.id])+'</td>').join('')+'</tr>'}).join('')+'</tbody>';
  $('notes').classList.toggle('hide',!S.notes);$('notesL').innerHTML=lines(S.notes).map(x=>'<li>'+esc(x)+'</li>').join('');
  /* exempeltexten styrs här; andra meddelanden (t.ex. efter import) får stå kvar */
  const SAMPLE='Exempelschema med påhittat innehåll.';if(S.sample)$('msg').textContent=SAMPLE;else if($('msg').textContent===SAMPLE)$('msg').textContent='';
- if(c!==lastCur){lastCur=c;const row=$('tbl').querySelector('tr.cur');if(row){const wr=document.querySelector('.sched .wrap');setTimeout(()=>{try{wr.scrollTo({top:Math.max(0,row.offsetTop-$('tbl').tHead.offsetHeight-6),behavior:'smooth'})}catch(e){}},50)}}
+ /* omritningen ska inte flytta schemat; byts punkt rullas den fram */
+ wr.scrollTop=st;if(c!==lastCur){lastCur=c;showCur()}
 }
 const ch=()=>{lastEdit++;save();render(true)};
+/* lägger pågående punkt överst i schemat, under rubrikraden, så att den och nästa punkt syns.
+   Pågår en tidigare punkt samtidigt (t.ex. mingelmusik) och får plats, visas den också. */
+function showCur(){const wr=document.querySelector('.sched .wrap'),tb=$('tbl');if(!wr||!tb)return;
+ const row=tb.querySelector('tr.cur')||tb.querySelector('tbody tr:last-child');if(!row)return;
+ const th=tb.tHead,hh=th&&getComputedStyle(th).display!=='none'?th.offsetHeight:0,W=wr.getBoundingClientRect();
+ const at=el=>el.getBoundingClientRect().top-W.top+wr.scrollTop-hh;
+ let top=at(row)-6;const run=tb.querySelector('tr.run'),nx=row.nextElementSibling;
+ if(run){const rt=at(run)-6,need=(nx||row).getBoundingClientRect().bottom-run.getBoundingClientRect().top;if(need<=wr.clientHeight-hh)top=rt}
+ wr.scrollTop=Math.max(0,top)}
+addEventListener('resize',()=>showCur());
 
 /* ---------- körning ---------- */
 const nowR=()=>Math.round(nowM()*10)/10;
