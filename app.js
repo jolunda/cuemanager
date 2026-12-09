@@ -217,7 +217,7 @@ function render(force){tick();const n=nowM(),r=sched(),c=S.cur,it=S.items[c],R=r
   else if(left<0){$('cdLab').textContent=S.hold?'HÅLLER · ÖVER TID':'ÖVER TID';cd.textContent='+'+mmss(left);cd.classList.add('over')}
   else{$('cdLab').textContent=S.hold?'HÅLLER · KVAR':'KVAR';cd.textContent=mmss(left);cd.classList.remove('over')}
   $('prog').style.width=started?Math.min(100,Math.max(0,(n-R.s)/Math.max(it.dur,.01)*100))+'%':'0';
-  $('bMain').textContent=started?'Nästa ▶':'Starta nu ▶';
+  $('bMain').textContent=started?'Nästa ▶':'Starta nu ▶';$('bMain').title=hasCue()?'':'Mellanslag';
   const d=nx?NR.s-nx.os:R.s-it.os,dr=$('drift');dr.textContent=Math.round(d)===0?'I tid':sgn(d)+' min mot plan';dr.className='pill'+(Math.round(d)>0?' late':Math.round(d)<0?' early':'')}
  $('bSp').classList.toggle('on',Snd.ready());document.body.classList.toggle('sndon',!!Snd.R.cur);
  /* Ljud/Musik visas alltid när någon punkt har en Spotify-cue, eftersom cuen ligger där */
@@ -271,8 +271,12 @@ document.querySelector('.nowp').addEventListener('click',e=>{if(e.target.closest
 const modalOpen=()=>!!document.querySelector('.modal.on')||!$('impWrap').classList.contains('hide');
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){stopPrev();document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'));return}
- if(e.code!=='Space'||e.repeat||(LV.role==='view'&&!Snd.R.cur)||modalOpen()||(e.target.closest&&e.target.closest('input,textarea,select')))return;
- e.preventDefault();Snd.space()});
+ /* snabbknappar: mellanslag = ljud-GO när schemat har ljud-cuer, annars Nästa; H = Håll; ← = föregående punkt */
+ if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||modalOpen()||(e.target.closest&&e.target.closest('input,textarea,select')))return;
+ const k=e.code==='Space'?'space':e.code==='KeyH'?'hold':e.code==='ArrowLeft'?'back':'';if(!k)return;
+ if(k==='space'&&(hasCue()||Snd.R.cur)){e.preventDefault();Snd.space();return}
+ if(LV.role==='view')return;
+ e.preventDefault();$(k==='space'?'bMain':k==='hold'?'bHold':'bBack').click()});
 
 /* ---------- redigera punkt ---------- */
 let ei=-1;const two=(b,txt,fn)=>{if(b.dataset.arm){fn();return}b.dataset.arm=1;const o=b.textContent;b.textContent=txt;setTimeout(()=>{delete b.dataset.arm;b.textContent=o},3000)};

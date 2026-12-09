@@ -19,6 +19,16 @@ PKCE, så ingen klienthemlighet behövs. Schema, cues och inloggning sparas på 
 | `spotify.js` | Spotify-inloggning och uppspelning (logiken från Cueify 0.6.3) |
 | `config.js` | Client ID för Spotify-appen (kan lämnas tomt) |
 
+## Snabbknappar
+
+- **Mellanslag**: Nästa, om schemat saknar ljud-cuer. Har schemat ljud-cuer är mellanslag
+  ljudets GO/stopp, och Nästa trycks med knappen.
+- **H**: Håll av/på.
+- **←**: tillbaka till föregående punkt (schemat hålls då).
+
+Knapparna gör inget när man skriver i ett fält eller har en ruta öppen, och på en enhet som
+följer en show.
+
 ## Så räknas tiderna
 
 - Varje punkt har en **planerad start**, och klockslaget gäller alltid. En lång punkt knuffar
