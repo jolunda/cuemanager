@@ -139,5 +139,5 @@ tr.run td{background:light-dark(#eef6ff,#1b2633)}tr.run td:first-child{box-shado
 /* live: följande enhet visar bara */
 .pill.live{border-color:#3d8bfd;color:#9cc4ff}.pill.live.late{color:#fff}
 .lvcode{font:700 1.3em 'Inter Tight';letter-spacing:.12em}
-body.viewer .pad,body.viewer:not(.sndon) #snd,body.viewer .tools button:not(#bLive),body.viewer .foot button{display:none}
+body.viewer .pad,body.viewer:not(.sndon) #snd,body.viewer .tools button:not(#bLive):not(#bCols),body.viewer #cAdd,body.viewer .foot button{display:none}
 body.viewer #tbl tr{cursor:default}

@@ -331,14 +331,14 @@ const addAfter=i=>{const p=S.items[i];S.items.splice(i+1,0,{id:uid(),os:p?Math.r
 $('eAfter').onclick=()=>{closeEd();addAfter(ei)};$('bAdd').onclick=()=>addAfter(S.items.length-1);
 
 /* ---------- kolumner ---------- */
-function colList(){$('colList').innerHTML='<div class="colrow"><input type="checkbox" checked disabled aria-label="Tid visas alltid"><b>Tid</b><span class="note">alltid</span><span></span></div>'+S.cols.map((k,i)=>'<div class="colrow" data-id="'+k.id+'"><input type="checkbox" aria-label="Visa '+esc(k.n)+'" '+(k.id==='p'||(k.id==='ljud'&&hasCue())?'checked disabled':HID[k.id]?'':'checked')+'>'+(isStd(k.id)?'<b>'+esc(k.n)+'</b>':'<input type="text" value="'+esc(k.n)+'" aria-label="Namn">')+'<button data-a="up" aria-label="Flytta upp" '+(i?'':'disabled')+'>↑</button>'+(isStd(k.id)?'<span></span>':'<button data-a="del">Ta bort</button>')+'</div>').join('')}
+function colList(){const ro=LV.role==='view';$('colList').innerHTML='<div class="colrow"><input type="checkbox" checked disabled aria-label="Tid visas alltid"><b>Tid</b><span class="note">alltid</span><span></span></div>'+S.cols.map((k,i)=>'<div class="colrow" data-id="'+k.id+'"><input type="checkbox" aria-label="Visa '+esc(k.n)+'" '+(k.id==='p'||(k.id==='ljud'&&hasCue())?'checked disabled':HID[k.id]?'':'checked')+'>'+(ro||isStd(k.id)?'<b>'+esc(k.n)+'</b>':'<input type="text" value="'+esc(k.n)+'" aria-label="Namn">')+(ro?'<span></span><span></span>':'<button data-a="up" aria-label="Flytta upp" '+(i?'':'disabled')+'>↑</button>'+(isStd(k.id)?'<span></span>':'<button data-a="del">Ta bort</button>'))+'</div>').join('')}
 $('bCols').onclick=()=>{colList();$('mCols').classList.add('on')};
 $('colList').onchange=e=>{const row=e.target.closest('.colrow');if(!row)return;const id=row.dataset.id,k=S.cols.find(c=>c.id===id);
  if(e.target.type==='checkbox'){if(e.target.checked)delete HID[id];else HID[id]=1;saveHid();render(true)}else{k.n=e.target.value.trim()||'Kolumn';ch()}};
-$('colList').onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('.colrow').dataset.id,i=S.cols.findIndex(c=>c.id===id);
+$('colList').onclick=e=>{const b=e.target.closest('button');if(!b||LV.role==='view')return;const id=b.closest('.colrow').dataset.id,i=S.cols.findIndex(c=>c.id===id);
  if(b.dataset.a==='up'&&i>0){S.cols.splice(i-1,0,S.cols.splice(i,1)[0]);ch();colList()}
  if(b.dataset.a==='del')two(b,'Raderar text – tryck igen',()=>{S.cols.splice(i,1);S.items.forEach(x=>delete x.c[id]);ch();colList()})};
-$('cAdd').onclick=()=>{S.cols.push({id:uid(),n:'Ny kolumn'});ch();colList();const ins=$('colList').querySelectorAll('input[type=text]');ins[ins.length-1].select()};
+$('cAdd').onclick=()=>{if(LV.role==='view')return;S.cols.push({id:uid(),n:'Ny kolumn'});ch();colList();const ins=$('colList').querySelectorAll('input[type=text]');ins[ins.length-1].select()};
 $('cDone').onclick=()=>$('mCols').classList.remove('on');$('mCols').onclick=e=>{if(e.target.id==='mCols')$('mCols').classList.remove('on')};
 
 /* ---------- showmapp och kontroll ---------- */
