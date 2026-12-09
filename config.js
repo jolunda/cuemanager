@@ -7,5 +7,13 @@
 // Klistra in firebaseConfig från Firebase-konsolen. Tomt = live-delning avstängd.
 window.CM_CONFIG = {
   spotifyClientId: '9e0e901efff84bb79dbf6286addfbe86',
-  firebase: null
+  firebase: {
+    apiKey: 'AIzaSyAOhQuyv8OlaT9FmPI_QbWFVLEjhqdCLvM',
+    authDomain: 'cuemanager-8aa3d.firebaseapp.com',
+    databaseURL: 'https://cuemanager-8aa3d-default-rtdb.europe-west1.firebasedatabase.app',
+    projectId: 'cuemanager-8aa3d',
+    storageBucket: 'cuemanager-8aa3d.firebasestorage.app',
+    messagingSenderId: '364801501873',
+    appId: '1:364801501873:web:d8ea7ab7d6a181b6ec5090'
+  }
 };

@@ -37,6 +37,7 @@ if(!HID){HID={};S.cols.forEach(c=>{if(isStd(c.id)&&!S.items.some(x=>String(x.c[c
 const saveHid=()=>{try{localStorage.setItem('cmhid',JSON.stringify(HID))}catch(e){}};
 /* live-läge: off, ctrl (styrdator) eller view (följer) */
 let LV={role:'off'};try{Object.assign(LV,JSON.parse(localStorage.getItem('cm_live'))||{})}catch(e){}if(!window.Live||!Live.configured())LV={role:'off'};
+const saveLV=()=>{try{localStorage.setItem('cm_live',JSON.stringify(LV))}catch(e){}};
 
 /* Tidsberäkning. Varje punkt har ett planerat klockslag (os), och det gäller alltid: en lång punkt
    före knuffar inte nästa, punkter får pågå samtidigt (t.ex. mingelpiano 18:15–19:00 och
@@ -456,9 +457,10 @@ $('bCreate').onclick=()=>{const text=$('paste').value.trim(),msg=$('aiMsg');if(!
 
 /* ---------- start ---------- */
 /* ---------- live-delning ---------- */
-const SID=Math.random().toString(36).slice(2,10);
+let SID='';try{SID=sessionStorage.getItem('cm_sid')||''}catch(e){}if(!SID){SID=Math.random().toString(36).slice(2,10);try{sessionStorage.setItem('cm_sid',SID)}catch(e){}}
+/* bara fliken som tog styrningen styr; andra flikar och en omstartad webbläsare följer och kan ta över utan att skriva nyckeln */
+if(LV.role==='ctrl'&&LV.sid!==SID){LV.role='view';saveLV()}
 let lvUnsub=null,lvConn=false,lvOnline=null,lvTimer=null,lvLast='',lvFirst=false,lvGot=false,lvErr='';
-const saveLV=()=>{try{localStorage.setItem('cm_live',JSON.stringify(LV))}catch(e){}};
 const lvLink=()=>location.origin+location.pathname+'?live='+LV.code;
 function lvPill(){const p=$('sync');document.body.classList.toggle('viewer',LV.role==='view');
  if(LV.role==='off'){p.textContent='Sparas på enheten';p.className='pill';return}
@@ -484,24 +486,24 @@ async function lvWatch(){if(lvUnsub){lvUnsub();lvUnsub=null}lvGot=false;lvErr=''
 function lvView(){const r=LV.role;$('lvOff').classList.toggle('hide',r!=='off');$('lvCtrl').classList.toggle('hide',r!=='ctrl');$('lvView').classList.toggle('hide',r!=='view');
  $('lvSetup').classList.toggle('hide',Live.configured());if(!Live.configured())$('lvOff').classList.add('hide');
  if(r==='ctrl'){$('lvC1').textContent=LV.code;$('lvLink').textContent=lvLink();$('lvKey').textContent=LV.key}
- if(r==='view')$('lvC2').textContent=LV.code}
+ if(r==='view'){$('lvC2').textContent=LV.code;$('lvKeyIn').placeholder=LV.key?'Nyckeln finns på enheten – tryck Ta över':'Styrnyckel'}}
 const lvBusy=async(b,fn)=>{b.disabled=true;$('lvMsg').textContent='';try{await fn()}catch(e){$('lvMsg').textContent=Live.errorText(e)}finally{b.disabled=false}lvView();lvPill()};
 $('bLive').onclick=()=>{$('lvMsg').textContent=lvErr;lvView();$('mLive').classList.add('on')};
 $('lvDone').onclick=()=>$('mLive').classList.remove('on');
 $('lvShare').onclick=e=>lvBusy(e.target,async()=>{const B=await Live.backend(),code=Live.newCode(),key=Live.newKey();await B.claim(code,key);
- LV={role:'ctrl',code,key};lvFirst=true;lvLast='';saveLV();await lvSend();if(lvErr)throw new Error(lvErr);lvWatch()});
+ LV={role:'ctrl',code,key,sid:SID};lvFirst=true;lvLast='';saveLV();await lvSend();if(lvErr)throw new Error(lvErr);lvWatch()});
 const lvFollow=code=>{code=Live.norm(code);if(code.length<6)throw new Error('Showkoden har sex tecken.');
  LV={role:'view',code,key:LV.code===code?LV.key:undefined};saveLV();stopPrev();document.querySelectorAll('.modal.on').forEach(m=>m.id!=='mLive'&&m.classList.remove('on'));tab(0);lvWatch()};
 $('lvFollow').onclick=e=>lvBusy(e.target,async()=>lvFollow($('lvCode').value));
 $('lvTake').onclick=e=>lvBusy(e.target,async()=>{const key=Live.norm($('lvKeyIn').value)||LV.key;if(!key)throw new Error('Skriv in styrnyckeln.');if(!lvGot)throw new Error('Vänta tills schemat har kommit.');
  const B=await Live.backend();await B.write(LV.code,key,JSON.stringify({by:SID,at:Date.now(),S}));
- LV={role:'ctrl',code:LV.code,key};lvFirst=true;lvLast=JSON.stringify(S);saveLV();local();lvWatch();$('lvKeyIn').value='';$('msg').textContent='Den här enheten styr nu showen '+LV.code+'.'});
+ LV={role:'ctrl',code:LV.code,key,sid:SID};lvFirst=true;lvLast=JSON.stringify(S);saveLV();local();lvWatch();$('lvKeyIn').value='';$('msg').textContent='Den här enheten styr nu showen '+LV.code+'.'});
 $('lvStop').onclick=e=>two(e.target,'Sluta dela? Tryck igen',()=>{if(lvUnsub){lvUnsub();lvUnsub=null}LV={role:'off'};saveLV();lvView();lvPill()});
 $('lvLeave').onclick=()=>{if(lvUnsub){lvUnsub();lvUnsub=null}LV={role:'off'};saveLV();location.replace(location.pathname)};
 $('lvCopy').onclick=async()=>{try{await navigator.clipboard.writeText(lvLink());$('lvMsg').textContent='Länken är kopierad.'}catch(e){$('lvMsg').textContent='Kopiera länken för hand.'}};
 {const q=new URLSearchParams(location.search).get('live');if(q){history.replaceState(null,'',location.pathname);
  if(!Live.configured())$('msg').textContent='Länken gäller live-delning, men Firebase är inte inställt i config.js.';
- else if(!(LV.role==='ctrl'&&LV.code===Live.norm(q)))try{lvFollow(q)}catch(e){}}}
+ else if(!(LV.role==='ctrl'&&LV.code===Live.norm(q))&&!(LV.role==='view'&&LV.code===Live.norm(q)))try{lvFollow(q)}catch(e){}}}
 if(LV.role!=='off'&&LV.code&&!lvUnsub){if(LV.role==='ctrl'){lvFirst=true;lvPush(true)}lvWatch()}
 lvPill();
 render(true);setInterval(()=>render(false),1000);
