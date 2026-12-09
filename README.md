@@ -103,7 +103,10 @@ byta låt eller spellista:
 - **⏸ Pausa** och **▶ Fortsätt** pausar och fortsätter där det stod.
 
 Enheten väljs under **Ljud → Spotify → Spela på enhet**; ingen spellista behöver hämtas.
-Cuerna körs som andra cuer: med Nästa till punkten eller GO (mellanslag), aldrig av klockan.
+En punkt med Spotify-styrning startar aldrig av klockan, varken punkten eller kommandot. När
+dess tid kommer fortsätter punkten före (ÖVER TID), den väntande punkten visas som **VÄNTAR PÅ
+GO**, och tiderna efter flyttas lika mycket som du väntar. Mellanslag eller Nästa startar punkten
+och kommandot.
 På iPad måste Spotify-appen vara öppen, annars försvinner den ur enhetslistan efter en stund.
 
 ## Egna ljudfiler i showmappen

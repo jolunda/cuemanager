@@ -44,16 +44,20 @@ const saveLV=()=>{try{localStorage.setItem('cm_live',JSON.stringify(LV))}catch(e
    "Dörrarna öppnas" 18:30). Förskjutningen D (hur tidigt eller sent showen ligger) följer med nedåt:
    startas en punkt med Nästa 5 min för tidigt flyttas alla efterföljande 5 min tidigare, och startar
    en sent flyttas de senare. Håll stoppar nästa punkt tills den släpps. Låsta punkter står kvar på
-   sin tid, och efter dem gäller planen igen. */
+   sin tid, och efter dem gäller planen igen.
+   En punkt med Spotify-styrning startar aldrig av klockan: när dess tid kommer väntar den på GO
+   (wait), punkten före fortsätter och väntetiden följer med nedåt som en försening. */
+const manual=it=>!!(it&&it.cue&&isCtl(it.cue));
 const wrapD=d=>d>720?d-1440:d<-720?d+1440:d;
-function sched(){const n=nowM(),r=[],cu=S.items[S.cur],hold=S.hold&&cu&&cu.act!=null;let D=0;S.items.forEach((it,i)=>{let s;
- const held=hold&&i===S.cur+1?n:null;
- if(it.act!=null&&i<=S.cur)s=it.act;
- else if(it.locked)s=it.os;
- else{s=it.os+D;if(held!=null&&held>s)s=held}
+function sched(){const n=nowM(),r=[],cu=S.items[S.cur],hold=S.hold&&cu&&cu.act!=null;let D=0;S.items.forEach((it,i)=>{let s,base,wait=false;
+ const gate=it.act==null&&((i===S.cur+1&&cu&&cu.act!=null&&(S.hold||manual(it)))||(i===S.cur&&manual(it)));
+ const held=gate?n:null;
+ if(it.act!=null&&i<=S.cur)s=base=it.act;
+ else if(it.locked){s=base=it.os;wait=gate&&manual(it)&&n>=s}
+ else{s=base=it.os+D;if(held!=null&&held>=s){s=held;wait=manual(it)}}
  const clash=it.locked&&held!=null&&held>it.os+.01?held-it.os:0;
  D=wrapD(s-it.os);
- r.push({s,e:it.fin!=null&&i<S.cur?it.fin:s+it.dur,clash})});return r}
+ r.push({s,e:it.fin!=null&&i<S.cur?it.fin:s+it.dur,clash,wait,base})});return r}
 /* sorterar punkter som inte startat efter planerad tid (klarar passage över midnatt) */
 function arrange(){const from=S.items.findIndex((x,i)=>i>=S.cur&&x.act==null);if(from<0)return;
  const base=S.items[0].os,k=x=>x.os<base-360?x.os+1440:x.os;
@@ -64,8 +68,8 @@ function arrange(){const from=S.items.findIndex((x,i)=>i>=S.cur&&x.act==null);if
    Ljud startas aldrig av klockan, bara av en människa (Nästa eller mellanslag). */
 function tick(){const n=nowM();let changed=false,g=0;
  while(g++<1000){const it=S.items[S.cur];if(!it)break;const R=sched();
-  if(it.act==null){if(n>=R[S.cur].s){it.act=R[S.cur].s;S.log.push({i:S.cur,at:R[S.cur].s});changed=true;continue}break}
-  if(S.hold)break;
+  if(it.act==null){if(manual(it))break;if(n>=R[S.cur].s){it.act=R[S.cur].s;S.log.push({i:S.cur,at:R[S.cur].s});changed=true;continue}break}
+  if(S.hold||manual(S.items[S.cur+1]))break;
   if(n>=R[S.cur].e||(S.items[S.cur+1]&&n>=R[S.cur+1].s)){S.cur++;changed=true;continue}
   break}
  if(changed){lastEdit++;local();if(LV.role!=='view')Snd.kick()}}
@@ -229,7 +233,8 @@ function render(force){tick();const n=nowM(),r=sched(),c=S.cur,it=S.items[c],R=r
  if(!it){$('cdLab').textContent='SLUT';$('cd').textContent='–';$('bMain').textContent='Slut';$('prog').style.width='0'}
  else{const started=it.act!=null,left=R.e-n,cd=$('cd');
   $('bHold').setAttribute('aria-pressed',!!S.hold);
-  if(!started){$('cdLab').textContent='STARTAR OM';cd.textContent=mmss(Math.max(0,R.s-n));cd.classList.remove('over')}
+  if(!started&&R.wait){$('cdLab').textContent='VÄNTAR PÅ GO';cd.textContent='+'+mmss(n-R.base);cd.classList.add('over')}
+  else if(!started){$('cdLab').textContent=manual(it)?'GO OM':'STARTAR OM';cd.textContent=mmss(Math.max(0,R.s-n));cd.classList.remove('over')}
   else if(left<0){$('cdLab').textContent=S.hold?'HÅLLER · ÖVER TID':'ÖVER TID';cd.textContent='+'+mmss(left);cd.classList.add('over')}
   else{$('cdLab').textContent=S.hold?'HÅLLER · KVAR':'KVAR';cd.textContent=mmss(left);cd.classList.remove('over')}
   $('prog').style.width=started?Math.min(100,Math.max(0,(n-R.s)/Math.max(it.dur,.01)*100))+'%':'0';
@@ -239,14 +244,14 @@ function render(force){tick();const n=nowM(),r=sched(),c=S.cur,it=S.items[c],R=r
  /* Ljud/Musik visas alltid när någon punkt har en Spotify-cue, eftersom cuen ligger där */
  const vis=S.cols.filter(k=>k.id==='p'||(k.id==='ljud'&&hasCue())||!HID[k.id]);
  const also=alsoRunning(r);$('also').innerHTML=also.map(([x,i])=>'<span>Pågår också: <b>'+esc(label(x))+'</b> till '+fmt(r[i].e)+'</span>').join('');
- const key=JSON.stringify([c,also.map(a=>a[1]),r.map(x=>Math.round(x.s)),lastEdit,vis.map(v=>v.id),it&&it.act!=null,S.hold,Snd.ver()]);
+ const key=JSON.stringify([c,also.map(a=>a[1]),r.map(x=>Math.round(x.s)+(x.wait?'w':'')),lastEdit,vis.map(v=>v.id),it&&it.act!=null,S.hold,Snd.ver()]);
  if(!force&&key===lastKey)return;lastKey=key;
  const cues=x=>{const lc=(S.cols.find(k=>lines(x.c[k.id]).length)||{}).id;const pl=lines(x.c.p).slice(1);return (pl.length?'<div class="cue"><span class="cl">Händelse</span>'+cell(pl.join('\n'))+'</div>':'')+vis.filter(k=>k.id!=='p').map(k=>{const l=lines(x.c[k.id]).slice(k.id===lc?1:0);return l.length?'<div class="cue" style="border-left-color:'+COLC[S.cols.indexOf(k)%COLC.length]+'"><span class="cl">'+esc(k.n)+'</span>'+cell(l.join('\n'))+'</div>':''}).join('')};
- if(it){const started=it.act!=null;$('nowLab').textContent=!started?'VÄNTAR':S.hold?'NU · HÅLLER':'NU';$('nowTime').textContent=fmt(R.s)+'–'+fmt(R.e)+' · '+it.dur+' min'+(it.locked?' 🔒':'');$('nowT').textContent=label(it);$('nowCues').innerHTML=cues(it)}
+ if(it){const started=it.act!=null;$('nowLab').textContent=!started?(R.wait?'VÄNTAR PÅ GO':'VÄNTAR'):S.hold?'NU · HÅLLER':r[c+1]&&r[c+1].wait?'NU · NÄSTA VÄNTAR PÅ GO':'NU';$('nowTime').textContent=fmt(R.s)+'–'+fmt(R.e)+' · '+it.dur+' min'+(it.locked?' 🔒':'');$('nowT').textContent=label(it);$('nowCues').innerHTML=cues(it)}
  else{$('nowLab').textContent='NU';$('nowTime').textContent='';$('nowT').textContent='Schemat är slut';$('nowCues').innerHTML=''}
  const wr=document.querySelector('.sched .wrap'),st=wr.scrollTop;
  $('tbl').innerHTML='<thead><tr class="hrow"><th class="tc">Tid</th>'+vis.map(k=>'<th style="box-shadow:inset 0 -3px '+COLC[S.cols.indexOf(k)%COLC.length]+'">'+esc(k.n)+'</th>').join('')+'</tr></thead><tbody>'+
-  S.items.map((x,i)=>{const q=r[i],mv=Math.round(q.s-x.os);const run=i<c&&x.act!=null&&q.e>n;return '<tr class="'+(i<c?(run?'run':'done'):'')+(i===c?' cur':'')+(i===c+1?' nx':'')+'" data-i="'+i+'"><td class="tc" data-l="Tid">'+(i===c+1?'<span class="nl">NÄSTA</span>':'')+(run?'<span class="nl rl">PÅGÅR</span>':'')+'<span class="t">'+fmt(q.s)+'</span>'+(mv&&i>=c?'<span class="sm">plan '+fmt(x.os)+'</span>':'')+'<span class="sm">'+x.dur+' min'+(x.locked?' 🔒':'')+'</span>'+(q.clash?'<span class="sm warn">krock '+Math.round(q.clash)+'</span>':'')+'</td>'+vis.map(k=>'<td data-l="'+esc(k.n)+'">'+(k.id==='ljud'?chip(x):'')+cell(x.c[k.id])+'</td>').join('')+'</tr>'}).join('')+'</tbody>';
+  S.items.map((x,i)=>{const q=r[i],mv=Math.round(q.s-x.os);const run=i<c&&x.act!=null&&q.e>n;return '<tr class="'+(i<c?(run?'run':'done'):'')+(i===c?' cur':'')+(i===c+1?' nx':'')+'" data-i="'+i+'"><td class="tc" data-l="Tid">'+(i===c+1?(q.wait?'<span class="nl wt">VÄNTAR PÅ GO</span>':'<span class="nl">NÄSTA</span>'):i===c&&q.wait?'<span class="nl wt">VÄNTAR PÅ GO</span>':'')+(run?'<span class="nl rl">PÅGÅR</span>':'')+'<span class="t">'+fmt(q.s)+'</span>'+(mv&&i>=c?'<span class="sm">plan '+fmt(x.os)+'</span>':'')+'<span class="sm">'+x.dur+' min'+(x.locked?' 🔒':'')+'</span>'+(manual(x)&&x.act==null?'<span class="sm go">startas med GO</span>':'')+(q.clash?'<span class="sm warn">krock '+Math.round(q.clash)+'</span>':'')+'</td>'+vis.map(k=>'<td data-l="'+esc(k.n)+'">'+(k.id==='ljud'?chip(x):'')+cell(x.c[k.id])+'</td>').join('')+'</tr>'}).join('')+'</tbody>';
  $('notes').classList.toggle('hide',!S.notes);$('notesL').innerHTML=lines(S.notes).map(x=>'<li>'+esc(x)+'</li>').join('');
  /* exempeltexten styrs här; andra meddelanden (t.ex. efter import) får stå kvar */
  const SAMPLE='Exempelschema med påhittat innehåll.';if(S.sample)$('msg').textContent=SAMPLE;else if($('msg').textContent===SAMPLE)$('msg').textContent='';
@@ -274,7 +279,7 @@ $('bBack').onclick=()=>{if(S.cur<=0)return;if(S.items[S.cur])S.items[S.cur].act=
  const ids=new Set(S.items.slice(S.cur+1).map(x=>x.id));S.played=S.played.filter(id=>!ids.has(id));Snd.clearPrep();ch();Snd.kick()};
 /* släpps Håll när nästa punkt redan borde ha startat, startar den nu; förseningen följer med nedåt */
 $('bHold').onclick=()=>{if(S.hold){const it=S.items[S.cur],nx=S.items[S.cur+1],n=nowR();
-  if(it&&it.act!=null&&nx&&nx.act==null&&sched()[S.cur+1].s<=nowM()+.01){S.cur++;nx.act=n;S.log.push({i:S.cur,at:n})}}
+  if(it&&it.act!=null&&nx&&nx.act==null&&!manual(nx)&&sched()[S.cur+1].s<=nowM()+.01){S.cur++;nx.act=n;S.log.push({i:S.cur,at:n})}}
  S.hold=!S.hold;ch()};
 $('bShift').onclick=e=>two(e.target,'Flyttar alla tider – tryck igen',()=>{const d=Math.round(nowM())-S.items[0].os;S.items.forEach(x=>{x.os+=d;x.act=null;delete x.fin});S.cur=0;S.log=[];S.played=[];S.hold=false;lastCur=-1;Snd.clearPrep();ch();Snd.kick()});
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const it=S.items[S.cur];if(!it)return;it.dur=Math.max(0,it.dur+ +b.dataset.d);ch()});

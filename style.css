@@ -142,3 +142,4 @@ tr.run td{background:light-dark(#eef6ff,#1b2633)}tr.run td:first-child{box-shado
 body.viewer .pad,body.viewer:not(.sndon) #snd,body.viewer .tools button:not(#bLive):not(#bCols),body.viewer #cAdd,body.viewer .foot button{display:none}
 body.viewer #tbl tr{cursor:default}
 .chip.ctl{background:light-dark(#fff1d6,#3a2c10);color:light-dark(#8a5a00,#ffd27a)}
+.nl.wt{display:block;font:700 12px Inter;letter-spacing:.05em;color:light-dark(#8a6a00,#f5b301)}.sm.go{color:light-dark(#8a5a00,#ffd27a);font-weight:600}
