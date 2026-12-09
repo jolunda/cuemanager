@@ -75,15 +75,18 @@ const label=it=>{for(const c of S.cols){const l=lines(it.c[c.id]);if(l.length)re
 const cell=v=>{const l=lines(v);return l.length>1?'<ul>'+l.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':esc(l[0]||'')};
 
 /* ---------- ljud: cues från Spotify eller filer i showmappen ---------- */
-/* Cue på en punkt: Spotify {uri,start} eller fil {src:'fil',path,start,end,vol,fin,fout}. Tider i ms. */
+/* Cue på en punkt: Spotify {uri,start}, fil {src:'fil',path,start,end,vol,fin,fout} eller
+   Spotify-styrning {src:'spctl',act:'next'|'pause'|'play'}. Tider i ms. */
 const SP=window.Spotify,FM=window.Showmapp;
 const isFile=c=>!!c&&c.src==='fil';
+const isCtl=c=>!!c&&c.src==='spctl';
+const CTL={next:'⏭ Nästa låt (Spotify)',pause:'⏸ Pausa Spotify',play:'▶ Fortsätt Spotify'};
 const baseName=p=>String(p||'').split('/').pop();
 const Snd=(()=>{
  let cfg={device:'',preload:false,volume:null};try{Object.assign(cfg,JSON.parse(localStorage.getItem('cm_snd'))||{})}catch(e){}
  const saveCfg=()=>{try{localStorage.setItem('cm_snd',JSON.stringify(cfg))}catch(e){}};
  /* cur: det som spelar nu, {kind:'sp',row} eller {kind:'fil',row,el,gain,c} */
- const R={cur:null,prepped:null,msg:'',pos:0,posAt:0,dur:0,busy:false};
+ const R={cur:null,prepped:null,note:'',msg:'',pos:0,posAt:0,dur:0,busy:false};
  let queue=Promise.resolve(),endT=null,lastSpace=0,v=0,filePrep=null,AC=null;
  const bump=()=>{v++;render(true)};
  const track=uri=>(S.sp&&S.sp.tracks||[]).find(t=>t.uri===uri);
@@ -91,8 +94,9 @@ const Snd=(()=>{
  const played=i=>S.played.includes(S.items[i].id);
  const spReady=()=>SP.loggedIn()&&!!cfg.device&&!!(S.sp&&S.sp.id);
  const ready=()=>spReady()||FM.state==='ready';
- const cueProblem=c=>isFile(c)?(FM.state==='needs-permission'?'Showmappen behöver återanslutas.':FM.state!=='ready'?'Ingen showmapp vald.':!FM.has(c.path)?'Hittar inte '+c.path+' i showmappen.':''):(spReady()?'':'Spotify är inte anslutet.');
- const cueName=c=>{if(isFile(c))return baseName(c.path);const t=track(c.uri);return t?t.name:'Okänd låt'};
+ const ctlReady=()=>SP.loggedIn()&&!!cfg.device;
+ const cueProblem=c=>isCtl(c)?(ctlReady()?'':'Spotify är inte anslutet eller ingen enhet är vald.'):isFile(c)?(FM.state==='needs-permission'?'Showmappen behöver återanslutas.':FM.state!=='ready'?'Ingen showmapp vald.':!FM.has(c.path)?'Hittar inte '+c.path+' i showmappen.':''):(spReady()?'':'Spotify är inte anslutet.');
+ const cueName=c=>{if(isCtl(c))return CTL[c.act]||'Spotify';if(isFile(c))return baseName(c.path);const t=track(c.uri);return t?t.name:'Okänd låt'};
  /* nästa cue som väntar: första ospelade cue från pågående punkt och framåt */
  const armed=()=>{for(let i=Math.max(0,S.cur);i<S.items.length;i++)if(S.items[i].cue&&!played(i))return i;return null};
  const markPlayed=i=>{const id=S.items[i].id;if(!S.played.includes(id)){S.played.push(id);save()}};
@@ -146,7 +150,7 @@ const Snd=(()=>{
   if(await SP.waitUntilPlaying()){R.cur={kind:'sp',row:i};setEnd(await SP.state())}
   else R.msg='Spotify tog emot GO men enheten startade inte. '+SP.IDLE_HINT}
  /* förladdar nästa Spotify-cue pausad på starttiden med volym 0, så att GO bara behöver återuppta */
- function spPreload(){if(!cfg.preload||!spReady())return;run(async()=>{const i=armed();if((R.cur&&R.cur.kind==='sp')||i==null||isFile(S.items[i].cue)||R.prepped===key(i))return;
+ function spPreload(){if(!cfg.preload||!spReady())return;run(async()=>{const i=armed();if((R.cur&&R.cur.kind==='sp')||i==null||isFile(S.items[i].cue)||isCtl(S.items[i].cue)||R.prepped===key(i))return;
   const s=await SP.state();const vol=s&&s.device&&s.device.volume_percent>0?s.device.volume_percent:(cfg.volume||100);cfg.volume=vol;saveCfg();
   const c=S.items[i].cue;
   try{await SP.volume(cfg.device,0);await SP.play(cfg.device,S.sp.id,c.uri,c.start);
@@ -155,17 +159,27 @@ const Snd=(()=>{
   catch(e){R.prepped=null;R.msg='Förladdningen misslyckades, låten startas direkt vid GO ('+SP.errorText(e)+')'}
   finally{try{await SP.volume(cfg.device,vol)}catch(e){}}})}
  /* lägger nästa cue i startläge: filer alltid, Spotify bara med Förladda påslaget */
- function preload(){const i=armed();if(i==null)return;const c=S.items[i].cue;if(cueProblem(c))return;
+ function preload(){const i=armed();if(i==null)return;const c=S.items[i].cue;if(isCtl(c)||cueProblem(c))return;
   if(isFile(c))prepFile(i);else spPreload()}
 
  /* ----- GO: ny cue tar över, det som spelar tonas ut på cirka en sekund ----- */
  function go(i){const c=S.items[i].cue,prob=cueProblem(c);if(prob){R.msg=prob;bump();return}
-  R.msg='';markPlayed(i);const old=R.cur;R.cur=null;
+  R.msg='';markPlayed(i);
+  if(isCtl(c)){ctl(c.act);return}const old=R.cur;R.cur=null;
   if(old&&old.kind==='fil')fadeOut(old.ref,1000);
   if(isFile(c)){if(old&&old.kind==='sp'){clearTimeout(endT);run(spFade)}
    playFile(i).catch(e=>{R.msg=e.message}).finally(()=>{bump();preload()})}
   /* Spotify till Spotify byter låt direkt i samma spelare */
   else run(()=>playSp(i))}
+ /* Spotify-styrning: rör bara Spotify. Nästa låt och Fortsätt låter Spotify spela vidare genom listan,
+    så en tidigare låt-cue släpper sin paus vid låtens slut. Filer som spelar påverkas inte. */
+ function ctl(act){if(R.cur&&R.cur.kind==='sp'){clearTimeout(endT);R.cur=null}R.prepped=null;
+  run(async()=>{const d=cfg.device,wake=async fn=>{try{await fn()}catch(e){if(e.reason!=='NO_ACTIVE_DEVICE'&&e.status!==404)throw e;await SP.wake(d);await fn()}};
+   if(act==='pause'){await SP.pause(d);R.note='⏸ Spotify pausad';return}
+   if(act==='next'){await wake(()=>SP.next(d));await sleep(500)}
+   const s0=await SP.state();if(!s0||!s0.is_playing)await wake(()=>SP.resume(d));
+   if(!await SP.waitUntilPlaying()){R.msg='Spotify tog emot kommandot men enheten spelar inte. '+SP.IDLE_HINT;return}
+   const s=await SP.state(),t=s&&s.item;R.note=(act==='next'?'⏭ ':'▶ ')+(t?t.name+(t.artists&&t.artists[0]?' – '+t.artists[0].name:''):'Spotify spelar')}).finally(()=>preload())}
  function stopAll(){const q=R.cur;if(!q)return;R.cur=null;
   if(q.kind==='fil'){fadeOut(q.ref,Math.max(q.c.fout||0,300));bump();preload()}
   else run(async()=>{clearTimeout(endT);await SP.pause(cfg.device);R.cur=null;preload()})}
@@ -189,8 +203,9 @@ const Snd=(()=>{
    parts.push('<div class="snd play"><span class="sl">SPELAR</span><b>'+esc(name)+'</b><span class="sm2">'+esc(sub)+' · '+songTime(Math.min(pos,dur))+' / '+songTime(dur)+'</span><button id="sStop">Stopp (mellanslag)</button></div>')}
   if(i!=null&&!(q&&q.row===i)){const c=S.items[i].cue,here=i===S.cur,prob=cueProblem(c);
    const prepped=isFile(c)?filePrep&&filePrep.key===key(i):R.prepped===key(i);
-   parts.push('<div class="snd ready"><span class="sl">'+(here?'LJUD REDO':'NÄSTA LJUD')+'</span><b>'+(isFile(c)?'♫ ':'')+esc(cueName(c))+'</b><span class="sm2">från '+songTime(c.start||0)+(here?'':' · '+esc(label(S.items[i])))+(prepped?' · förladdad':'')+'</span>'+(q?'':'<button id="sGo">▶ Spela (mellanslag)</button>')+'</div>');
+   parts.push('<div class="snd ready"><span class="sl">'+(here?'LJUD REDO':'NÄSTA LJUD')+'</span><b>'+(isFile(c)?'♫ ':'')+esc(cueName(c))+'</b><span class="sm2">'+(isCtl(c)?'':'från '+songTime(c.start||0))+(here?'':(isCtl(c)?'':' · ')+esc(label(S.items[i])))+(prepped?' · förladdad':'')+'</span>'+(q?'':'<button id="sGo">▶ Spela (mellanslag)</button>')+'</div>');
    if(prob)parts.push('<div class="snd"><span class="err">'+esc(prob)+'</span>'+(FM.state==='needs-permission'&&isFile(c)?'<button id="sRe">Återanslut showmappen</button>':'')+'</div>')}
+  if(R.note&&!q)parts.push('<div class="snd"><span class="sl">SPOTIFY</span><b>'+esc(R.note)+'</b></div>');
   if(R.msg)parts.push('<div class="snd"><span class="err">'+esc(R.msg)+'</span></div>');
   return parts.join('')}
 
@@ -203,6 +218,7 @@ const Snd=(()=>{
 let lastKey='',lastEdit=0,lastCur=-1;
 const hasCue=()=>S.items.some(x=>x.cue);
 function chip(x){const c=x.cue;if(!c)return '';const pl=S.played.includes(x.id)?' played':'';
+ if(isCtl(c))return '<span class="chip ctl'+pl+'">'+esc(CTL[c.act]||'Spotify')+'</span>';
  if(isFile(c)){const miss=FM.state==='ready'&&!FM.has(c.path);
   return '<span class="chip fil'+pl+(miss?' miss':'')+'">♫ '+esc(baseName(c.path))+' · från '+songTime(c.start||0)+(c.end!=null?' till '+songTime(c.end):'')+(miss?' · saknas i showmappen':'')+'</span>'}
  const t=Snd.track(c.uri);return '<span class="chip'+pl+'">♪ '+esc(t?t.name+' – '+t.artist:'Okänd låt')+' · från '+songTime(c.start)+'</span>'}
@@ -290,7 +306,7 @@ let edStart=0,edStarted=false;function openEd(i){ei=i;const x=S.items[i],q=sched
  S.cols.forEach(k=>$('e_'+k.id).value=x.c[k.id]||'');$('mEd').classList.add('on')}
 const secTxt=ms=>ms?String(ms/1000).replace('.',','):'';
 const secs=v=>{v=String(v??'').trim().replace(',','.');if(!v)return 0;const n=+v;return isFinite(n)&&n>=0?Math.round(n*1000):null};
-function fillCue(cu){const tr=(S.sp&&S.sp.tracks)||[],sp=cu&&!isFile(cu)?cu:null,fc=isFile(cu)?cu:null;
+function fillCue(cu){const tr=(S.sp&&S.sp.tracks)||[],sp=cu&&!isFile(cu)&&!isCtl(cu)?cu:null,fc=isFile(cu)?cu:null;
  $('eTr').innerHTML=(sp&&!tr.some(t=>t.uri===sp.uri)?'<option value="'+esc(sp.uri)+'">(låt utanför spellistan)</option>':'')+tr.map((t,k)=>'<option value="'+esc(t.uri)+'">'+(k+1)+'. '+esc(t.name)+' – '+esc(t.artist)+' ('+songTime(t.ms)+')</option>').join('');
  $('eTr').value=sp?sp.uri:(tr[0]?tr[0].uri:'');$('eSt').value=sp?songTime(sp.start):'0:00';
  const fl=FM.list();
@@ -298,9 +314,10 @@ function fillCue(cu){const tr=(S.sp&&S.sp.tracks)||[],sp=cu&&!isFile(cu)?cu:null
  $('eFile').value=fc?fc.path:(fl[0]||'');
  $('eFS').value=fc?songTime(fc.start||0):'0:00';$('eFE').value=fc&&fc.end!=null?songTime(fc.end):'';$('eFV').value=fc?(fc.vol??100):100;
  $('eFI').value=fc?secTxt(fc.fin):'';$('eFO').value=fc?secTxt(fc.fout):'';
- setSrc(cu?(isFile(cu)?'fil':'sp'):'')}
-function setSrc(s){document.querySelectorAll('input[name=eSrc]').forEach(r=>r.checked=r.value===s);$('eSpF').classList.toggle('hide',s!=='sp');$('eFilF').classList.toggle('hide',s!=='fil');
- $('eCueMsg').textContent=s==='sp'&&!((S.sp&&S.sp.tracks)||[]).length?'Hämta en spellista under Ljud → Spotify för att välja låtar.':
+ $('eCtl').value=isCtl(cu)?cu.act:'next';
+ setSrc(cu?(isCtl(cu)?'ctl':isFile(cu)?'fil':'sp'):'')}
+function setSrc(s){document.querySelectorAll('input[name=eSrc]').forEach(r=>r.checked=r.value===s);$('eSpF').classList.toggle('hide',s!=='sp');$('eFilF').classList.toggle('hide',s!=='fil');$('eCtlF').classList.toggle('hide',s!=='ctl');
+ $('eCueMsg').textContent=s==='ctl'?'Styr Spotify på vald enhet utan att byta spellista. Nästa låt fungerar som ⏭ i Spotify-appen och spelar sedan vidare genom listan.':s==='sp'&&!((S.sp&&S.sp.tracks)||[]).length?'Hämta en spellista under Ljud → Spotify för att välja låtar.':
   s==='fil'&&FM.state==='needs-permission'?'Showmappen behöver återanslutas under Ljud.':s==='fil'&&FM.state!=='ready'?'Välj en showmapp under Ljud för att välja filer.':s==='fil'&&!FM.list().length?'Showmappen innehåller inga ljudfiler.':''}
 document.querySelectorAll('input[name=eSrc]').forEach(r=>r.onchange=()=>{stopPrev();setSrc(r.value)});
 /* provlyssning i redigeringsrutan, för att hitta rätt starttid */
@@ -319,6 +336,7 @@ const closeEd=()=>{stopPrev();$('mEd').classList.remove('on')};
 $('tbl').onclick=e=>{if(LV.role==='view')return;const tr=e.target.closest('tr[data-i]');if(tr)openEd(+tr.dataset.i)};
 $('eCancel').onclick=closeEd;$('mEd').onclick=e=>{if(e.target.id==='mEd')closeEd()};
 function readCue(){const bad=t=>{$('eCueMsg').textContent=t;return false};const src=(document.querySelector('input[name=eSrc]:checked')||{}).value||'';
+ if(src==='ctl')return {src:'spctl',act:$('eCtl').value};
  if(src==='sp'){const uri=$('eTr').value;if(!uri)return bad('Välj en låt.');const st=songMs($('eSt').value),t=Snd.track(uri);
   if(st==null)return bad('"'+$('eSt').value+'" är ingen giltig tid. Skriv t.ex. 1:23 eller 1:23.5.');
   if(t&&st>=t.ms)return bad('Starttiden är efter låtens slut ('+songTime(t.ms)+').');
@@ -377,7 +395,7 @@ $('ckRun').onclick=async()=>{const L=$('ckList');L.innerHTML='<li>Kontrollerar �
     await new Promise((ok,no)=>{el.onloadedmetadata=ok;el.onerror=no});const d=el.duration*1000;
     if((c.start||0)>=d)p='Starttiden är efter filens slut ('+songTime(d)+').';else if(c.end!=null&&c.end>d)p='Stopptiden är efter filens slut ('+songTime(d)+').'}
    catch(e){p=baseName(c.path)+' går inte att spela i webbläsaren.'}finally{if(url)URL.revokeObjectURL(url)}}
-  if(!p&&!isFile(c)&&!Snd.track(c.uri))p='Låten finns inte i den hämtade spellistan.';
+  if(!p&&!isFile(c)&&!isCtl(c)&&!Snd.track(c.uri))p='Låten finns inte i den hämtade spellistan.';
   if(p)out.push('<li class="bad">'+esc(fmt(r[i].s)+' '+label(x)+': '+p)+'</li>')}
  L.innerHTML=!n?'<li class="ok">Schemat har inga ljud-cues.</li>':out.length?out.join(''):'<li class="ok">✓ Alla '+n+' cues är redo.</li>'};
 

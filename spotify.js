@@ -145,6 +145,8 @@ window.Spotify = (() => {
     body: { context_uri: 'spotify:playlist:' + playlist, offset: { uri }, position_ms: startMs || 0 }
   });
   const resume = device => api('PUT', '/me/player/play', { query: { device_id: device } });
+  // samma som ⏭ i Spotify-appen: kön, blanda och upprepa lämnas som de är
+  const next = device => api('POST', '/me/player/next', { query: { device_id: device } });
   const seek = (device, ms) => api('PUT', '/me/player/seek', { query: { device_id: device, position_ms: Math.round(ms) } });
   const volume = (device, v) => api('PUT', '/me/player/volume', { query: { device_id: device, volume_percent: v } });
   const wake = device => api('PUT', '/me/player', { body: { device_ids: [device], play: false } });
@@ -164,6 +166,6 @@ window.Spotify = (() => {
     IDLE_HINT, redirectUri, clientId, setClientId, login, handleRedirect,
     loggedIn: () => !!auth, logout: () => saveAuth(null),
     me: () => api('GET', '/me'), errorText, playlistId, loadPlaylist, devices, state,
-    pause, play, resume, seek, volume, wake, waitUntilPlaying
+    pause, play, resume, next, seek, volume, wake, waitUntilPlaying
   };
 })();

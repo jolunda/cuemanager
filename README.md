@@ -91,6 +91,19 @@ bara den som har styrnyckeln kan ändra det.
 Tryck på en rad i schemat för att välja källa (Spotify eller fil) och starttid
 (m:ss, t.ex. `1:23` eller `1:23.5`). Cuen visas i kolumnen Ljud/Musik.
 
+### Spotify-styrning (t.ex. en iPad som spelar)
+
+Välj **Spotify-styrning** i redigeringsrutan för att styra Spotify på vald enhet utan att
+byta låt eller spellista:
+
+- **⏭ Nästa låt** gör samma sak som ⏭ i Spotify-appen och spelar sedan vidare genom listan.
+  Kö, blanda och upprepa lämnas som de är. Står Spotify pausad startar den.
+- **⏸ Pausa** och **▶ Fortsätt** pausar och fortsätter där det stod.
+
+Enheten väljs under **Ljud → Spotify → Spela på enhet**; ingen spellista behöver hämtas.
+Cuerna körs som andra cuer: med Nästa till punkten eller GO (mellanslag), aldrig av klockan.
+På iPad måste Spotify-appen vara öppen, annars försvinner den ur enhetslistan efter en stund.
+
 ## Egna ljudfiler i showmappen
 
 1. Lägg eventets ljudfiler i en mapp, t.ex. `OneDrive\Event\Gavlecon 2026\Ljud`.

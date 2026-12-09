@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cuemanager</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2026-12-09d">
+<link rel="stylesheet" href="style.css?v=2026-12-09e">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 </head>
@@ -52,7 +52,8 @@
   <div class="g2"><div><label for="eS" id="eSL">Planerad start</label><input type="time" id="eS"><span class="note" id="ePlan"></span></div><div><label for="eD">Längd (min)</label><input type="number" id="eD" min="0"></div></div>
   <div class="chk"><input type="checkbox" id="eL"><label for="eL">Låst tid (t.ex. lunch, livesändning)</label></div>
   <fieldset class="cuebox"><legend>Ljud-cue</legend>
-    <div class="srcs" role="radiogroup" aria-label="Källa"><label><input type="radio" name="eSrc" value="">Ingen</label><label><input type="radio" name="eSrc" value="sp">Spotify</label><label><input type="radio" name="eSrc" value="fil">Fil i showmappen</label></div>
+    <div class="srcs" role="radiogroup" aria-label="Källa"><label><input type="radio" name="eSrc" value="">Ingen</label><label><input type="radio" name="eSrc" value="sp">Spotify</label><label><input type="radio" name="eSrc" value="fil">Fil i showmappen</label><label><input type="radio" name="eSrc" value="ctl">Spotify-styrning</label></div>
+    <div id="eCtlF" class="hide"><label for="eCtl">Kommando</label><select id="eCtl"><option value="next">⏭ Nästa låt – spelar sedan vidare genom listan</option><option value="pause">⏸ Pausa</option><option value="play">▶ Fortsätt där den pausades</option></select></div>
     <div id="eSpF" class="mc"><div><label for="eTr">Låt</label><select id="eTr"></select></div><div><label for="eSt">Starttid i låten (m:ss)</label><input type="text" id="eSt" inputmode="decimal" placeholder="0:00"></div></div>
     <div id="eFilF">
       <div><label for="eFile">Fil</label><select id="eFile"></select></div>
@@ -133,10 +134,10 @@
   <div class="btns"><button class="pri" id="spDone">Klar</button></div>
 </div></div>
 
-<script src="config.js?v=2026-12-09d"></script>
-<script src="sync.js?v=2026-12-09d"></script>
-<script src="spotify.js?v=2026-12-09d"></script>
-<script src="showmapp.js?v=2026-12-09d"></script>
-<script src="app.js?v=2026-12-09d"></script>
+<script src="config.js?v=2026-12-09e"></script>
+<script src="sync.js?v=2026-12-09e"></script>
+<script src="spotify.js?v=2026-12-09e"></script>
+<script src="showmapp.js?v=2026-12-09e"></script>
+<script src="app.js?v=2026-12-09e"></script>
 </body>
 </html>

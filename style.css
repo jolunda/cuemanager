@@ -141,3 +141,4 @@ tr.run td{background:light-dark(#eef6ff,#1b2633)}tr.run td:first-child{box-shado
 .lvcode{font:700 1.3em 'Inter Tight';letter-spacing:.12em}
 body.viewer .pad,body.viewer:not(.sndon) #snd,body.viewer .tools button:not(#bLive):not(#bCols),body.viewer #cAdd,body.viewer .foot button{display:none}
 body.viewer #tbl tr{cursor:default}
+.chip.ctl{background:light-dark(#fff1d6,#3a2c10);color:light-dark(#8a5a00,#ffd27a)}
