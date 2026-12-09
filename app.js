@@ -1,5 +1,5 @@
 /* Cuemanager: Körschema Live + Spotify-cues från Cueify.
-   Schemat och cue-tiderna sparas bara på den här enheten (localStorage). */
+   Schemat sparas på enheten (localStorage) och kan delas live via Firebase (sync.js). */
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,7 +18,8 @@ const songMs=t=>{t=String(t??'').trim().replace(',','.');if(!t)return 0;const m=
 const songTime=ms=>{const s=ms/1000,mi=Math.floor(s/60),r=s-mi*60;return Math.abs(r-Math.round(r))<.05?mi+':'+String(Math.round(r)).padStart(2,'0'):mi+':'+r.toFixed(1).padStart(4,'0')};
 
 /* ---------- state ---------- */
-const local=()=>{try{localStorage.setItem('cm1',JSON.stringify(S))}catch(e){$('sync').textContent='Kunde inte spara'}};
+/* en följande enhet sparar inget: dess eget schema ligger orört tills den slutar följa */
+const local=()=>{if(LV.role==='view')return;try{localStorage.setItem('cm1',JSON.stringify(S))}catch(e){$('sync').textContent='Kunde inte spara'}if(LV.role==='ctrl')lvPush()};
 const save=()=>{S.rev=Date.now();local()};
 function sample(){const b=Math.floor(nowM())-8;const L=[
  [30,'Genrep moderatorer\nStåbord på scen till talare','Mygga på båda moderatorerna\nDator med bilder och filmer ansluten'],
@@ -34,6 +35,8 @@ if(!S||!S.items||!S.items.length||!S.cols)S=sample();S=std(S);if(!S.played)S.pla
 let HID=null;try{HID=JSON.parse(localStorage.getItem('cmhid'))}catch(e){}
 if(!HID){HID={};S.cols.forEach(c=>{if(isStd(c.id)&&!S.items.some(x=>String(x.c[c.id]||'').trim()))HID[c.id]=1})}
 const saveHid=()=>{try{localStorage.setItem('cmhid',JSON.stringify(HID))}catch(e){}};
+/* live-läge: off, ctrl (styrdator) eller view (följer) */
+let LV={role:'off'};try{Object.assign(LV,JSON.parse(localStorage.getItem('cm_live'))||{})}catch(e){}if(!window.Live||!Live.configured())LV={role:'off'};
 
 /* Tidsberäkning. Varje punkt har ett planerat klockslag (os), och det gäller alltid: en lång punkt
    före knuffar inte nästa, punkter får pågå samtidigt (t.ex. mingelpiano 18:15–19:00 och
@@ -64,7 +67,7 @@ function tick(){const n=nowM();let changed=false,g=0;
   if(S.hold)break;
   if(n>=R[S.cur].e||(S.items[S.cur+1]&&n>=R[S.cur+1].s)){S.cur++;changed=true;continue}
   break}
- if(changed){lastEdit++;local();Snd.kick()}}
+ if(changed){lastEdit++;local();if(LV.role!=='view')Snd.kick()}}
 /* punkter före den pågående som fortfarande pågår, t.ex. mingelmusik som fortsätter under nästa punkt */
 const alsoRunning=r=>{const n=nowM();return S.items.map((x,i)=>[x,i]).filter(([x,i])=>i<S.cur&&x.act!=null&&r[i].e>n)};
 const label=it=>{for(const c of S.cols){const l=lines(it.c[c.id]);if(l.length)return l[0]}return 'Utan text'};
@@ -215,7 +218,7 @@ function render(force){tick();const n=nowM(),r=sched(),c=S.cur,it=S.items[c],R=r
   $('prog').style.width=started?Math.min(100,Math.max(0,(n-R.s)/Math.max(it.dur,.01)*100))+'%':'0';
   $('bMain').textContent=started?'Nästa ▶':'Starta nu ▶';
   const d=nx?NR.s-nx.os:R.s-it.os,dr=$('drift');dr.textContent=Math.round(d)===0?'I tid':sgn(d)+' min mot plan';dr.className='pill'+(Math.round(d)>0?' late':Math.round(d)<0?' early':'')}
- $('bSp').classList.toggle('on',Snd.ready());
+ $('bSp').classList.toggle('on',Snd.ready());document.body.classList.toggle('sndon',!!Snd.R.cur);
  /* Ljud/Musik visas alltid när någon punkt har en Spotify-cue, eftersom cuen ligger där */
  const vis=S.cols.filter(k=>k.id==='p'||(k.id==='ljud'&&hasCue())||!HID[k.id]);
  const also=alsoRunning(r);$('also').innerHTML=also.map(([x,i])=>'<span>Pågår också: <b>'+esc(label(x))+'</b> till '+fmt(r[i].e)+'</span>').join('');
@@ -255,7 +258,7 @@ document.querySelector('.nowp').addEventListener('click',e=>{if(e.target.closest
 const modalOpen=()=>!!document.querySelector('.modal.on')||!$('impWrap').classList.contains('hide');
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'){stopPrev();document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'));return}
- if(e.code!=='Space'||e.repeat||modalOpen()||(e.target.closest&&e.target.closest('input,textarea,select')))return;
+ if(e.code!=='Space'||e.repeat||(LV.role==='view'&&!Snd.R.cur)||modalOpen()||(e.target.closest&&e.target.closest('input,textarea,select')))return;
  e.preventDefault();Snd.space()});
 
 /* ---------- redigera punkt ---------- */
@@ -296,7 +299,7 @@ $('ePrev').onclick=async()=>{if(prev){stopPrev();return}const path=$('eFile').va
 $('eSet').onclick=()=>{if(!prev){$('eCueMsg').textContent='Starta provlyssningen och tryck här på rätt ställe i filen.';return}$('eFS').value=songTime(Math.round(prev.currentTime*10)*100);$('eCueMsg').textContent=''};
 $('eFile').onchange=stopPrev;
 const closeEd=()=>{stopPrev();$('mEd').classList.remove('on')};
-$('tbl').onclick=e=>{const tr=e.target.closest('tr[data-i]');if(tr)openEd(+tr.dataset.i)};
+$('tbl').onclick=e=>{if(LV.role==='view')return;const tr=e.target.closest('tr[data-i]');if(tr)openEd(+tr.dataset.i)};
 $('eCancel').onclick=closeEd;$('mEd').onclick=e=>{if(e.target.id==='mEd')closeEd()};
 function readCue(){const bad=t=>{$('eCueMsg').textContent=t;return false};const src=(document.querySelector('input[name=eSrc]:checked')||{}).value||'';
  if(src==='sp'){const uri=$('eTr').value;if(!uri)return bad('Välj en låt.');const st=songMs($('eSt').value),t=Snd.track(uri);
@@ -452,6 +455,55 @@ $('bCreate').onclick=()=>{const text=$('paste').value.trim(),msg=$('aiMsg');if(!
  else msg.textContent='Hittade inga klockslag i texten.'};
 
 /* ---------- start ---------- */
+/* ---------- live-delning ---------- */
+const SID=Math.random().toString(36).slice(2,10);
+let lvUnsub=null,lvConn=false,lvOnline=null,lvTimer=null,lvLast='',lvFirst=false,lvGot=false,lvErr='';
+const saveLV=()=>{try{localStorage.setItem('cm_live',JSON.stringify(LV))}catch(e){}};
+const lvLink=()=>location.origin+location.pathname+'?live='+LV.code;
+function lvPill(){const p=$('sync');document.body.classList.toggle('viewer',LV.role==='view');
+ if(LV.role==='off'){p.textContent='Sparas på enheten';p.className='pill';return}
+ const off=lvErr||lvOnline===false;p.textContent=(LV.role==='ctrl'?'Live ':'Följer ')+LV.code+(lvErr?' · fel':lvOnline===false?' · offline':LV.role==='view'&&!lvGot?' · ansluter':'');p.className='pill live'+(off?' late':'')}
+function lvPush(now){clearTimeout(lvTimer);lvTimer=setTimeout(lvSend,now?0:250)}
+async function lvSend(){if(LV.role!=='ctrl')return;const body=JSON.stringify(S);if(body===lvLast)return;lvLast=body;
+ try{const B=await Live.backend();await B.write(LV.code,LV.key,JSON.stringify({by:SID,at:Date.now(),S}));lvErr=''}
+ catch(e){lvLast='';lvErr=Live.errorText(e);$('lvMsg').textContent=lvErr}lvPill()}
+async function lvWatch(){if(lvUnsub){lvUnsub();lvUnsub=null}lvGot=false;lvErr='';lvPill();
+ let B;try{B=await Live.backend()}catch(e){lvErr=Live.errorText(e);$('lvMsg').textContent=lvErr;lvPill();return}
+ if(!lvConn){lvConn=true;B.connected(c=>{lvOnline=c;lvPill()})}
+ lvUnsub=B.watch(LV.code,v=>{
+  if(LV.role==='ctrl'){
+   /* första svaret är det som redan låg där; därefter betyder en annan avsändare att någon tagit över */
+   if(lvFirst){lvFirst=false;return}
+   let d;try{d=JSON.parse(v)}catch(e){return}if(!d||d.by===SID)return;
+   LV.role='view';saveLV();$('msg').textContent='En annan enhet har tagit över styrningen. Den här enheten följer nu.'}
+  if(LV.role!=='view')return;
+  if(v==null){lvErr='Hittar ingen show med koden '+LV.code+'.';$('lvMsg').textContent=lvErr;lvPill();return}
+  let d;try{d=JSON.parse(v)}catch(e){return}if(!d||!d.S||!d.S.items)return;
+  S=std(d.S);if(!S.played)S.played=[];lvGot=true;lvErr='';lastEdit++;lvPill();render(true);if($('mLive').classList.contains('on'))lvView()},
+  e=>{lvErr=Live.errorText(e);$('lvMsg').textContent=lvErr;lvPill()})}
+function lvView(){const r=LV.role;$('lvOff').classList.toggle('hide',r!=='off');$('lvCtrl').classList.toggle('hide',r!=='ctrl');$('lvView').classList.toggle('hide',r!=='view');
+ $('lvSetup').classList.toggle('hide',Live.configured());if(!Live.configured())$('lvOff').classList.add('hide');
+ if(r==='ctrl'){$('lvC1').textContent=LV.code;$('lvLink').textContent=lvLink();$('lvKey').textContent=LV.key}
+ if(r==='view')$('lvC2').textContent=LV.code}
+const lvBusy=async(b,fn)=>{b.disabled=true;$('lvMsg').textContent='';try{await fn()}catch(e){$('lvMsg').textContent=Live.errorText(e)}finally{b.disabled=false}lvView();lvPill()};
+$('bLive').onclick=()=>{$('lvMsg').textContent=lvErr;lvView();$('mLive').classList.add('on')};
+$('lvDone').onclick=()=>$('mLive').classList.remove('on');
+$('lvShare').onclick=e=>lvBusy(e.target,async()=>{const B=await Live.backend(),code=Live.newCode(),key=Live.newKey();await B.claim(code,key);
+ LV={role:'ctrl',code,key};lvFirst=true;lvLast='';saveLV();await lvSend();if(lvErr)throw new Error(lvErr);lvWatch()});
+const lvFollow=code=>{code=Live.norm(code);if(code.length<6)throw new Error('Showkoden har sex tecken.');
+ LV={role:'view',code,key:LV.code===code?LV.key:undefined};saveLV();stopPrev();document.querySelectorAll('.modal.on').forEach(m=>m.id!=='mLive'&&m.classList.remove('on'));tab(0);lvWatch()};
+$('lvFollow').onclick=e=>lvBusy(e.target,async()=>lvFollow($('lvCode').value));
+$('lvTake').onclick=e=>lvBusy(e.target,async()=>{const key=Live.norm($('lvKeyIn').value)||LV.key;if(!key)throw new Error('Skriv in styrnyckeln.');if(!lvGot)throw new Error('Vänta tills schemat har kommit.');
+ const B=await Live.backend();await B.write(LV.code,key,JSON.stringify({by:SID,at:Date.now(),S}));
+ LV={role:'ctrl',code:LV.code,key};lvFirst=true;lvLast=JSON.stringify(S);saveLV();local();lvWatch();$('lvKeyIn').value='';$('msg').textContent='Den här enheten styr nu showen '+LV.code+'.'});
+$('lvStop').onclick=e=>two(e.target,'Sluta dela? Tryck igen',()=>{if(lvUnsub){lvUnsub();lvUnsub=null}LV={role:'off'};saveLV();lvView();lvPill()});
+$('lvLeave').onclick=()=>{if(lvUnsub){lvUnsub();lvUnsub=null}LV={role:'off'};saveLV();location.replace(location.pathname)};
+$('lvCopy').onclick=async()=>{try{await navigator.clipboard.writeText(lvLink());$('lvMsg').textContent='Länken är kopierad.'}catch(e){$('lvMsg').textContent='Kopiera länken för hand.'}};
+{const q=new URLSearchParams(location.search).get('live');if(q){history.replaceState(null,'',location.pathname);
+ if(!Live.configured())$('msg').textContent='Länken gäller live-delning, men Firebase är inte inställt i config.js.';
+ else if(!(LV.role==='ctrl'&&LV.code===Live.norm(q)))try{lvFollow(q)}catch(e){}}}
+if(LV.role!=='off'&&LV.code&&!lvUnsub){if(LV.role==='ctrl'){lvFirst=true;lvPush(true)}lvWatch()}
+lvPill();
 render(true);setInterval(()=>render(false),1000);
 FM.restore().catch(()=>{}).finally(()=>{render(true);Snd.kick()});
 SP.handleRedirect().then(r=>{if(!r)return;$('mSp').classList.add('on');spView().then(()=>{if(r!=='ok')$('spMsg').textContent=r});render(true)});

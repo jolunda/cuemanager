@@ -135,3 +135,9 @@ code{font-size:13px;word-break:break-all}
 tr.run td{background:light-dark(#eef6ff,#1b2633)}tr.run td:first-child{box-shadow:inset 5px 0 #3d8bfd}
 .nl.rl{display:block;font:700 12px Inter;letter-spacing:.05em;color:#3d8bfd}
 @media(max-width:700px){tr.run td:first-child{box-shadow:none}tr.run{box-shadow:inset 5px 0 #3d8bfd}}
+
+/* live: följande enhet visar bara */
+.pill.live{border-color:#3d8bfd;color:#9cc4ff}.pill.live.late{color:#fff}
+.lvcode{font:700 1.3em 'Inter Tight';letter-spacing:.12em}
+body.viewer .pad,body.viewer:not(.sndon) #snd,body.viewer .tools button:not(#bLive),body.viewer .foot button{display:none}
+body.viewer #tbl tr{cursor:default}

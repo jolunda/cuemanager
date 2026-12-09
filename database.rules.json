@@ -1,0 +1,25 @@
+{
+  "rules": {
+    "keys": {
+      "$code": {
+        ".read": false,
+        ".write": "!data.exists()",
+        ".validate": "newData.isString() && newData.val().length >= 16 && $code.length >= 6"
+      }
+    },
+    "shows": {
+      "$code": {
+        "state": {
+          ".write": "root.child('keys').child($code).exists() && newData.child('pw').val() === root.child('keys').child($code).val()",
+          "data": {
+            ".read": true,
+            ".validate": "newData.isString() && newData.val().length < 2000000"
+          },
+          "pw": { ".validate": "newData.isString()" },
+          "at": { ".validate": "newData.isNumber()" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}

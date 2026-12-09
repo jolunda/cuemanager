@@ -20,7 +20,7 @@
       <div class="st"><span class="pill" id="drift">I tid</span><span class="pill" id="sync">Sparas på enheten</span></div>
     </div>
     <div class="prog"><i id="prog" style="width:0"></i></div>
-    <div class="tools"><button id="bReset">Återställ tider</button><button id="bCols">Kolumner</button><button id="bImp">Importera</button><button id="bSp">Ljud</button><button id="bWake">Skärm vaken</button></div>
+    <div class="tools"><button id="bReset">Återställ tider</button><button id="bCols">Kolumner</button><button id="bImp">Importera</button><button id="bSp">Ljud</button><button id="bWake">Skärm vaken</button><button id="bLive">Live</button></div>
   </section>
   <section class="sched" id="run" aria-label="Körschema">
     <div class="wrap">
@@ -78,6 +78,31 @@
   <div class="btns"><button id="cAdd">+ Lägg till kolumn</button><button class="pri" id="cDone">Klar</button></div>
 </div></div>
 
+<div class="modal" id="mLive"><div class="ed" role="dialog" aria-label="Live">
+  <h2 class="dh">Live</h2>
+  <p class="note">En dator styr showen. Andra enheter följer samma schema och läge i realtid men kan inte ändra något, och ljud spelas aldrig på dem.</p>
+  <div id="lvSetup" class="hide"><p>Live-delning är inte inställd ännu. Lägg in Firebase-uppgifterna i <code>config.js</code> (se README).</p></div>
+  <div id="lvOff">
+    <div class="btns"><button class="pri" id="lvShare">Dela det här schemat live</button></div>
+    <label for="lvCode">Följ en show</label>
+    <div class="row2"><input type="text" id="lvCode" placeholder="Showkod, t.ex. K7QM2X" autocomplete="off" spellcheck="false" maxlength="12"><button id="lvFollow">Följ</button></div>
+  </div>
+  <div id="lvCtrl" class="hide">
+    <p>Den här enheten styr. Showkod: <b class="lvcode" id="lvC1"></b></p>
+    <p class="note">Länk för andra enheter: <code id="lvLink"></code></p>
+    <div class="btns"><button id="lvCopy">Kopiera länken</button><button id="lvStop">Sluta dela</button></div>
+    <p class="note">Styrnyckel, för den som ska kunna ta över styrningen: <code id="lvKey"></code></p>
+  </div>
+  <div id="lvView" class="hide">
+    <p>Följer <b class="lvcode" id="lvC2"></b>.</p>
+    <label for="lvKeyIn">Ta över styrningen (den andra enheten börjar då följa)</label>
+    <div class="row2"><input type="text" id="lvKeyIn" placeholder="Styrnyckel" autocomplete="off" spellcheck="false"><button id="lvTake">Ta över</button></div>
+    <div class="btns"><button id="lvLeave">Sluta följa</button></div>
+  </div>
+  <p class="note" id="lvMsg" aria-live="polite"></p>
+  <div class="btns"><button class="pri" id="lvDone">Klar</button></div>
+</div></div>
+
 <div class="modal" id="mSp"><div class="ed" role="dialog" aria-label="Ljud">
   <h2 class="dh">Showmapp</h2>
   <p class="note">En mapp med eventets ljudfiler, t.ex. i OneDrive. Filerna stannar i mappen. Schemat kan sparas där också, så att showen går att öppna på en annan dator.</p>
@@ -109,6 +134,7 @@
 </div></div>
 
 <script src="config.js"></script>
+<script src="sync.js"></script>
 <script src="spotify.js"></script>
 <script src="showmapp.js"></script>
 <script src="app.js"></script>

@@ -36,6 +36,34 @@ PKCE, så ingen klienthemlighet behövs. Schema, cues och inloggning sparas på 
 - **Återställ tider** sätter tillbaka kundens tider och längder; egna punkter behåller sin
   planerade tid.
 
+## Live på flera enheter
+
+En dator **styr** showen och andra enheter **följer** samma schema och läge i realtid via
+Firebase. Följande enheter kan inte ändra något, och ljud spelas aldrig på dem.
+
+- **Live → Dela det här schemat live** ger en showkod (t.ex. `K7QM2X`), en länk och en
+  styrnyckel.
+- På en annan enhet: öppna länken, eller **Live → Följ en show** med koden.
+- **Ta över styrningen** med styrnyckeln flyttar styrningen hit; den andra datorn börjar då
+  följa. Ljud som redan spelar där går att stoppa där.
+- Följer man en show ligger enhetens eget schema orört och kommer tillbaka med
+  **Sluta följa**.
+
+Schemat lagras hos Google (Firebase) under showkoden. Den som har koden kan läsa schemat,
+bara den som har styrnyckeln kan ändra det.
+
+### Engångsinställning av Firebase
+
+1. Gå till <https://console.firebase.google.com> och logga in med Google-kontot.
+2. **Skapa ett projekt**, t.ex. `cuemanager`. Google Analytics behövs inte.
+3. **Build → Realtime Database → Skapa databas.** Välj plats **Belgien (europe-west1)** och
+   starta i **låst läge**.
+4. Fliken **Regler**: ersätt allt med innehållet i `database.rules.json` och tryck **Publicera**.
+5. **Projektinställningar (kugghjulet) → Dina appar → Webb `</>`.** Registrera appen
+   (Firebase Hosting behövs inte) och kopiera objektet `firebaseConfig`.
+6. Klistra in det i `config.js` som `firebase: { apiKey: ..., databaseURL: ..., ... }`,
+   committa och pusha. Kontrollera att `databaseURL` finns med.
+
 ## Så används ljudet
 
 - **Nästa** startar nästa punkt. Har punkten en cue spelas låten direkt från starttiden.
