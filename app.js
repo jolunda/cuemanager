@@ -35,35 +35,38 @@ let HID=null;try{HID=JSON.parse(localStorage.getItem('cmhid'))}catch(e){}
 if(!HID){HID={};S.cols.forEach(c=>{if(isStd(c.id)&&!S.items.some(x=>String(x.c[c.id]||'').trim()))HID[c.id]=1})}
 const saveHid=()=>{try{localStorage.setItem('cmhid',JSON.stringify(HID))}catch(e){}};
 
-/* Tidsberäkning. Grunden är varje punkts planerade tid (os). Förskjutningen D (hur tidigt eller sent
-   showen ligger) följer med nedåt: en punkt som startas med Nästa 5 min för tidigt flyttar alla
-   efterföljande 5 min tidigare, och en som startar sent eller drar över flyttar dem senare.
-   En punkt börjar aldrig innan den förra är slut. Låsta punkter står kvar på sin tid, och efter
-   dem gäller planen igen. */
+/* Tidsberäkning. Varje punkt har ett planerat klockslag (os), och det gäller alltid: en lång punkt
+   före knuffar inte nästa, punkter får pågå samtidigt (t.ex. mingelpiano 18:15–19:00 och
+   "Dörrarna öppnas" 18:30). Förskjutningen D (hur tidigt eller sent showen ligger) följer med nedåt:
+   startas en punkt med Nästa 5 min för tidigt flyttas alla efterföljande 5 min tidigare, och startar
+   en sent flyttas de senare. Håll stoppar nästa punkt tills den släpps. Låsta punkter står kvar på
+   sin tid, och efter dem gäller planen igen. */
 const wrapD=d=>d>720?d-1440:d<-720?d+1440:d;
-function sched(){const n=nowM(),r=[],cu=S.items[S.cur],hold=S.hold&&cu&&cu.act!=null;let D=0;S.items.forEach((it,i)=>{let s;const pe=i?r[i-1].e:null;
- let real=pe;if(i===S.cur+1&&hold&&pe!=null)real=Math.max(pe,n);
+function sched(){const n=nowM(),r=[],cu=S.items[S.cur],hold=S.hold&&cu&&cu.act!=null;let D=0;S.items.forEach((it,i)=>{let s;
+ const held=hold&&i===S.cur+1?n:null;
  if(it.act!=null&&i<=S.cur)s=it.act;
  else if(it.locked)s=it.os;
- else{s=it.os+D;if(real!=null&&real>s)s=real}
- let clash=0;if(it.locked&&i>S.cur&&real!=null&&real>it.os+.01)clash=real-it.os;
+ else{s=it.os+D;if(held!=null&&held>s)s=held}
+ const clash=it.locked&&held!=null&&held>it.os+.01?held-it.os:0;
  D=wrapD(s-it.os);
- r.push({s,e:s+it.dur,clash})});return r}
-/* sorterar punkter som inte startat efter planerad tid (klarar passage över midnatt), och kortar en
-   punkt vars planerade slut går in i nästa punkts planerade start. Punkten keep (den som just
-   redigerats) behåller sin längd: drar den över skjuts nästa fram i stället. */
-function arrange(keep){const from=S.items.findIndex((x,i)=>i>=S.cur&&x.act==null);if(from<0)return;
+ r.push({s,e:it.fin!=null&&i<S.cur?it.fin:s+it.dur,clash})});return r}
+/* sorterar punkter som inte startat efter planerad tid (klarar passage över midnatt) */
+function arrange(){const from=S.items.findIndex((x,i)=>i>=S.cur&&x.act==null);if(from<0)return;
  const base=S.items[0].os,k=x=>x.os<base-360?x.os+1440:x.os;
  const rest=S.items.slice(from).map((x,j)=>[x,j]).sort((a,b)=>k(a[0])-k(b[0])||a[1]-b[1]).map(a=>a[0]);
- S.items.splice(from,rest.length,...rest);
- for(let i=Math.max(1,from);i<S.items.length;i++){const p=S.items[i-1],x=S.items[i];if(p.act!=null||p===keep)continue;const gap=wrapD(x.os-p.os);if(gap>=0&&p.os+p.dur>p.os+gap)p.dur=gap}}
-/* rullar automatiskt: startar punkter på sin tid och går vidare när tiden är slut.
+ S.items.splice(from,rest.length,...rest)}
+/* rullar automatiskt: startar punkter på sin tid och går vidare när nästa punkts tid kommer eller
+   när punkten är slut. En punkt som inte är slut fortsätter då samtidigt med nästa.
    Ljud startas aldrig av klockan, bara av en människa (Nästa eller mellanslag). */
 function tick(){const n=nowM();let changed=false,g=0;
- while(g++<1000){const it=S.items[S.cur];if(!it)break;const R=sched()[S.cur];
-  if(it.act==null){if(n>=R.s){it.act=R.s;S.log.push({i:S.cur,at:R.s});changed=true;continue}break}
-  if(S.hold||n<R.e)break;S.cur++;changed=true}
+ while(g++<1000){const it=S.items[S.cur];if(!it)break;const R=sched();
+  if(it.act==null){if(n>=R[S.cur].s){it.act=R[S.cur].s;S.log.push({i:S.cur,at:R[S.cur].s});changed=true;continue}break}
+  if(S.hold)break;
+  if(n>=R[S.cur].e||(S.items[S.cur+1]&&n>=R[S.cur+1].s)){S.cur++;changed=true;continue}
+  break}
  if(changed){lastEdit++;local();Snd.kick()}}
+/* punkter före den pågående som fortfarande pågår, t.ex. mingelmusik som fortsätter under nästa punkt */
+const alsoRunning=r=>{const n=nowM();return S.items.map((x,i)=>[x,i]).filter(([x,i])=>i<S.cur&&x.act!=null&&r[i].e>n)};
 const label=it=>{for(const c of S.cols){const l=lines(it.c[c.id]);if(l.length)return l[0]}return 'Utan text'};
 const cell=v=>{const l=lines(v);return l.length>1?'<ul>'+l.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':esc(l[0]||'')};
 
@@ -215,13 +218,14 @@ function render(force){tick();const n=nowM(),r=sched(),c=S.cur,it=S.items[c],R=r
  $('bSp').classList.toggle('on',Snd.ready());
  /* Ljud/Musik visas alltid när någon punkt har en Spotify-cue, eftersom cuen ligger där */
  const vis=S.cols.filter(k=>k.id==='p'||(k.id==='ljud'&&hasCue())||!HID[k.id]);
- const key=JSON.stringify([c,r.map(x=>Math.round(x.s)),lastEdit,vis.map(v=>v.id),it&&it.act!=null,S.hold,Snd.ver()]);
+ const also=alsoRunning(r);$('also').innerHTML=also.map(([x,i])=>'<span>Pågår också: <b>'+esc(label(x))+'</b> till '+fmt(r[i].e)+'</span>').join('');
+ const key=JSON.stringify([c,also.map(a=>a[1]),r.map(x=>Math.round(x.s)),lastEdit,vis.map(v=>v.id),it&&it.act!=null,S.hold,Snd.ver()]);
  if(!force&&key===lastKey)return;lastKey=key;
  const cues=x=>{const lc=(S.cols.find(k=>lines(x.c[k.id]).length)||{}).id;const pl=lines(x.c.p).slice(1);return (pl.length?'<div class="cue"><span class="cl">Händelse</span>'+cell(pl.join('\n'))+'</div>':'')+vis.filter(k=>k.id!=='p').map(k=>{const l=lines(x.c[k.id]).slice(k.id===lc?1:0);return l.length?'<div class="cue" style="border-left-color:'+COLC[S.cols.indexOf(k)%COLC.length]+'"><span class="cl">'+esc(k.n)+'</span>'+cell(l.join('\n'))+'</div>':''}).join('')};
  if(it){const started=it.act!=null;$('nowLab').textContent=!started?'VÄNTAR':S.hold?'NU · HÅLLER':'NU';$('nowTime').textContent=fmt(R.s)+'–'+fmt(R.e)+' · '+it.dur+' min'+(it.locked?' 🔒':'');$('nowT').textContent=label(it);$('nowCues').innerHTML=cues(it)}
  else{$('nowLab').textContent='NU';$('nowTime').textContent='';$('nowT').textContent='Schemat är slut';$('nowCues').innerHTML=''}
  $('tbl').innerHTML='<thead><tr class="hrow"><th class="tc">Tid</th>'+vis.map(k=>'<th style="box-shadow:inset 0 -3px '+COLC[S.cols.indexOf(k)%COLC.length]+'">'+esc(k.n)+'</th>').join('')+'</tr></thead><tbody>'+
-  S.items.map((x,i)=>{const q=r[i],mv=Math.round(q.s-x.os);return '<tr class="'+(i<c?'done':'')+(i===c?' cur':'')+(i===c+1?' nx':'')+'" data-i="'+i+'"><td class="tc" data-l="Tid">'+(i===c+1?'<span class="nl">NÄSTA</span>':'')+'<span class="t">'+fmt(q.s)+'</span>'+(mv&&i>=c?'<span class="sm">plan '+fmt(x.os)+'</span>':'')+'<span class="sm">'+x.dur+' min'+(x.locked?' 🔒':'')+'</span>'+(q.clash?'<span class="sm warn">krock '+Math.round(q.clash)+'</span>':'')+'</td>'+vis.map(k=>'<td data-l="'+esc(k.n)+'">'+(k.id==='ljud'?chip(x):'')+cell(x.c[k.id])+'</td>').join('')+'</tr>'}).join('')+'</tbody>';
+  S.items.map((x,i)=>{const q=r[i],mv=Math.round(q.s-x.os);const run=i<c&&x.act!=null&&q.e>n;return '<tr class="'+(i<c?(run?'run':'done'):'')+(i===c?' cur':'')+(i===c+1?' nx':'')+'" data-i="'+i+'"><td class="tc" data-l="Tid">'+(i===c+1?'<span class="nl">NÄSTA</span>':'')+(run?'<span class="nl rl">PÅGÅR</span>':'')+'<span class="t">'+fmt(q.s)+'</span>'+(mv&&i>=c?'<span class="sm">plan '+fmt(x.os)+'</span>':'')+'<span class="sm">'+x.dur+' min'+(x.locked?' 🔒':'')+'</span>'+(q.clash?'<span class="sm warn">krock '+Math.round(q.clash)+'</span>':'')+'</td>'+vis.map(k=>'<td data-l="'+esc(k.n)+'">'+(k.id==='ljud'?chip(x):'')+cell(x.c[k.id])+'</td>').join('')+'</tr>'}).join('')+'</tbody>';
  $('notes').classList.toggle('hide',!S.notes);$('notesL').innerHTML=lines(S.notes).map(x=>'<li>'+esc(x)+'</li>').join('');
  /* exempeltexten styrs här; andra meddelanden (t.ex. efter import) får stå kvar */
  const SAMPLE='Exempelschema med påhittat innehåll.';if(S.sample)$('msg').textContent=SAMPLE;else if($('msg').textContent===SAMPLE)$('msg').textContent='';
@@ -232,15 +236,18 @@ const ch=()=>{lastEdit++;save();render(true)};
 /* ---------- körning ---------- */
 const nowR=()=>Math.round(nowM()*10)/10;
 $('bMain').onclick=()=>{const it=S.items[S.cur];if(!it)return;const n=nowR();S.hold=false;
- if(it.act==null){it.act=n;S.log.push({i:S.cur,at:n})}else{S.cur++;const nx=S.items[S.cur];if(nx){nx.act=n;S.log.push({i:S.cur,at:n})}}ch();Snd.onRowStart(S.cur,true)};
-$('bBack').onclick=()=>{if(S.cur<=0)return;if(S.items[S.cur])S.items[S.cur].act=null;S.cur--;S.hold=true;
+ if(it.act==null){it.act=n;S.log.push({i:S.cur,at:n})}else{it.fin=n;/* Nästa betyder att punkten är klar */S.cur++;const nx=S.items[S.cur];if(nx){nx.act=n;S.log.push({i:S.cur,at:n})}}ch();Snd.onRowStart(S.cur,true)};
+$('bBack').onclick=()=>{if(S.cur<=0)return;if(S.items[S.cur])S.items[S.cur].act=null;S.cur--;delete S.items[S.cur].fin;S.hold=true;
  /* punkterna efter den vi backar till får sina cues tillbaka */
  const ids=new Set(S.items.slice(S.cur+1).map(x=>x.id));S.played=S.played.filter(id=>!ids.has(id));Snd.clearPrep();ch();Snd.kick()};
-$('bHold').onclick=()=>{S.hold=!S.hold;ch()};
-$('bShift').onclick=e=>two(e.target,'Flyttar alla tider – tryck igen',()=>{const d=Math.round(nowM())-S.items[0].os;S.items.forEach(x=>{x.os+=d;x.act=null});S.cur=0;S.log=[];S.played=[];S.hold=false;lastCur=-1;Snd.clearPrep();ch();Snd.kick()});
+/* släpps Håll när nästa punkt redan borde ha startat, startar den nu; förseningen följer med nedåt */
+$('bHold').onclick=()=>{if(S.hold){const it=S.items[S.cur],nx=S.items[S.cur+1],n=nowR();
+  if(it&&it.act!=null&&nx&&nx.act==null&&sched()[S.cur+1].s<=nowM()+.01){S.cur++;nx.act=n;S.log.push({i:S.cur,at:n})}}
+ S.hold=!S.hold;ch()};
+$('bShift').onclick=e=>two(e.target,'Flyttar alla tider – tryck igen',()=>{const d=Math.round(nowM())-S.items[0].os;S.items.forEach(x=>{x.os+=d;x.act=null;delete x.fin});S.cur=0;S.log=[];S.played=[];S.hold=false;lastCur=-1;Snd.clearPrep();ch();Snd.kick()});
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const it=S.items[S.cur];if(!it)return;it.dur=Math.max(0,it.dur+ +b.dataset.d);ch()});
 /* tillbaka till plan: importerade punkter får kundens tider, egna punkter behåller sin planerade tid */
-$('bReset').onclick=e=>two(e.target,'Säker? Tryck igen',()=>{S.items.forEach(x=>{const o=S.orig&&S.orig[x.id];if(o){x.os=o.os;x.dur=o.dur}x.act=null});S.cur=0;arrange();S.log=[];S.played=[];S.hold=false;lastCur=-1;Snd.clearPrep();ch();Snd.kick()});
+$('bReset').onclick=e=>two(e.target,'Säker? Tryck igen',()=>{S.items.forEach(x=>{const o=S.orig&&S.orig[x.id];if(o){x.os=o.os;x.dur=o.dur}x.act=null;delete x.fin});S.cur=0;arrange();S.log=[];S.played=[];S.hold=false;lastCur=-1;Snd.clearPrep();ch();Snd.kick()});
 $('bLog').onclick=async()=>{const r=sched();const txt=S.items.map((x,i)=>{const a=S.log.filter(l=>l.i===i).pop();return 'Plan '+fmt(x.os)+' · '+(a?'Start '+fmt(a.at)+' ('+sgn(a.at-x.os)+' min)':'Ej startad, beräknad '+fmt(r[i].s))+' · '+label(x)}).join('\n');try{await navigator.clipboard.writeText(txt);$('msg').textContent='Loggen är kopierad.'}catch(e){$('msg').textContent='Kunde inte kopiera automatiskt.'}};
 let wl=null;$('bWake').onclick=async()=>{try{if(wl){await wl.release();wl=null}else{wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null;$('bWake').textContent='Skärm vaken'})}$('bWake').textContent=wl?'Skärm vaken ✓':'Skärm vaken'}catch(e){$('bWake').textContent='Ej möjligt här'}};
 /* knapparna i ljudraden ritas om varje sekund, så klicken fångas på panelen */
@@ -312,7 +319,7 @@ $('eSave').onclick=()=>{const x=S.items[ei],p=parseT($('eS').value);
  x.dur=Math.max(0,+$('eD').value||0);x.locked=$('eL').checked;
  /* en ny tid ändrar bara den här punkten; den sorteras in på rätt plats efter planerad tid */
  if(p!=null&&p!==edStart){if(edStarted)x.act=p;else x.os=p}
- if(!edStarted)arrange(x);
+ if(!edStarted)arrange();
  S.cols.forEach(k=>x.c[k.id]=$('e_'+k.id).value);S.sample=false;closeEd();ch();if(changed)Snd.kick()};
 $('eDel').onclick=e=>two(e.target,'Säker? Tryck igen',()=>{S.items.splice(ei,1);if(S.cur>=S.items.length)S.cur=Math.max(0,S.items.length-1);closeEd();ch();Snd.kick()});
 /* ny punkt planeras där punkten före slutar enligt plan; den sorteras om när tiden sparas */

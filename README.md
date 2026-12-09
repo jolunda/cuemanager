@@ -21,15 +21,18 @@ PKCE, så ingen klienthemlighet behövs. Schema, cues och inloggning sparas på 
 
 ## Så räknas tiderna
 
-- Varje punkt har en **planerad start**. Listan sorteras efter den, även när du lägger till
-  eller flyttar en punkt.
-- Schemat rullar av sig självt: en punkt startar på sin tid och nästa tar vid när den är slut.
-- **Nästa** startar nästa punkt direkt. Görs det 5 min för tidigt flyttas alla efterföljande
-  tider 5 min tidigare. Startar något sent eller drar över flyttas de senare på samma sätt.
-- **Låsta** punkter (t.ex. lunch) står kvar på sin tid och visar krock om något före drar
-  över. Efter en låst punkt gäller planen igen.
-- Ändrar du en punkts tid ändras bara den punkten. Hamnar den mitt i punkten före, slutar
-  punkten före när den nya börjar.
+- Varje punkt har en **planerad start**, och klockslaget gäller alltid. En lång punkt knuffar
+  inte nästa: punkter får pågå samtidigt (mingelpiano 18:15, 45 min, och "Dörrarna öppnas"
+  18:30 startar 18:30). En punkt som fortsätter visas som *Pågår* i schemat och som
+  *Pågår också* under NU.
+- Listan sorteras efter planerad start, även när du lägger till eller flyttar en punkt. Att
+  ändra en punkts tid ändrar aldrig någon annan punkt.
+- Schemat rullar av sig självt: en punkt startar på sin tid.
+- **Nästa** avslutar pågående punkt och startar nästa direkt. Görs det 5 min för tidigt
+  flyttas alla efterföljande tider 5 min tidigare.
+- **Håll** stoppar nästa punkt. Släpps Håll 3 min efter att nästa punkt skulle ha startat,
+  startar den då och efterföljande tider flyttas 3 min senare.
+- **Låsta** punkter (t.ex. lunch) står kvar på sin tid. Efter en låst punkt gäller planen igen.
 - **Återställ tider** sätter tillbaka kundens tider och längder; egna punkter behåller sin
   planerade tid.
 

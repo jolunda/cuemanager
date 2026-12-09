@@ -129,3 +129,9 @@ code{font-size:13px;word-break:break-all}
 .chip.miss{background:light-dark(#fde2e0,#3a1f1d);color:var(--red)}
 .cklist{margin:6px 0 0;padding-left:1.2em;font-size:15px}.cklist li+li{margin-top:4px}.cklist .ok{color:var(--ok);list-style:none;margin-left:-1.2em}
 .cklist .bad{color:var(--red)}
+
+/* punkter som pågår samtidigt med den aktuella */
+.also{display:flex;flex-direction:column;gap:2px;margin:-4px 0 10px;color:#b9c2c9;font-size:clamp(14px,1.9vh,18px)}.also:empty{display:none}.also b{color:#e9edf0}
+tr.run td{background:light-dark(#eef6ff,#1b2633)}tr.run td:first-child{box-shadow:inset 5px 0 #3d8bfd}
+.nl.rl{display:block;font:700 12px Inter;letter-spacing:.05em;color:#3d8bfd}
+@media(max-width:700px){tr.run td:first-child{box-shadow:none}tr.run{box-shadow:inset 5px 0 #3d8bfd}}
