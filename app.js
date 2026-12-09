@@ -200,16 +200,16 @@ const Snd=(()=>{
   if(q&&S.items[q.row]){const c=S.items[q.row].cue;let name,sub,pos,dur;
    if(q.kind==='fil'){name=baseName(c.path);sub='fil';pos=q.el.currentTime*1000;dur=c.end!=null?c.end:(q.el.duration||0)*1000}
    else{const t=track(c.uri);name=t?t.name:'Låt';sub=t?t.artist:'';pos=R.pos+(Date.now()-R.posAt);dur=R.dur}
-   parts.push('<div class="snd play"><span class="sl">SPELAR</span><b>'+esc(name)+'</b><span class="sm2">'+esc(sub)+' · '+songTime(Math.min(pos,dur))+' / '+songTime(dur)+'</span><button id="sStop">Stopp (mellanslag)</button></div>')}
+   parts.push('<div class="snd play"><span class="sl">SPELAR</span><b>'+esc(name)+'</b><span class="sm2">'+esc(sub)+' · '+songTime(Math.min(pos,dur))+' / '+songTime(dur)+'</span><button id="sStop">Stopp (Esc)</button></div>')}
   if(i!=null&&!(q&&q.row===i)){const c=S.items[i].cue,here=i===S.cur,prob=cueProblem(c);
    const prepped=isFile(c)?filePrep&&filePrep.key===key(i):R.prepped===key(i);
-   parts.push('<div class="snd ready"><span class="sl">'+(here?'LJUD REDO':'NÄSTA LJUD')+'</span><b>'+(isFile(c)?'♫ ':'')+esc(cueName(c))+'</b><span class="sm2">'+(isCtl(c)?'':'från '+songTime(c.start||0))+(here?'':(isCtl(c)?'':' · ')+esc(label(S.items[i])))+(prepped?' · förladdad':'')+'</span>'+(q?'':'<button id="sGo">▶ Spela (mellanslag)</button>')+'</div>');
+   parts.push('<div class="snd ready"><span class="sl">'+(here?'LJUD REDO':'NÄSTA LJUD')+'</span><b>'+(isFile(c)?'♫ ':'')+esc(cueName(c))+'</b><span class="sm2">'+(isCtl(c)?'':'från '+songTime(c.start||0))+(here?'':(isCtl(c)?'':' · ')+esc(label(S.items[i])))+(prepped?' · förladdad':'')+'</span>'+(q?'':'<button id="sGo">'+(here?'▶ Spela (mellanslag)':'▶ Spela nu')+'</button>')+'</div>');
    if(prob)parts.push('<div class="snd"><span class="err">'+esc(prob)+'</span>'+(FM.state==='needs-permission'&&isFile(c)?'<button id="sRe">Återanslut showmappen</button>':'')+'</div>')}
   if(R.note&&!q)parts.push('<div class="snd"><span class="sl">SPOTIFY</span><b>'+esc(R.note)+'</b></div>');
   if(R.msg)parts.push('<div class="snd"><span class="err">'+esc(R.msg)+'</span></div>');
   return parts.join('')}
 
- return {cfg,saveCfg,R,track,played,ready,spReady,cueProblem,cueName,onRowStart,space,kick,html,ver:()=>v,
+ return {cfg,saveCfg,R,track,played,ready,armed,spReady,cueProblem,cueName,onRowStart,space,kick,html,ver:()=>v,
   stop:()=>{if(R.cur&&R.cur.kind==='sp')stopAll()},
   clearPrep:()=>{R.prepped=null;R.msg='';if(filePrep){release(filePrep.p);filePrep=null}},say:t=>{R.msg=t;bump()}};
 })();
@@ -233,7 +233,7 @@ function render(force){tick();const n=nowM(),r=sched(),c=S.cur,it=S.items[c],R=r
   else if(left<0){$('cdLab').textContent=S.hold?'HÅLLER · ÖVER TID':'ÖVER TID';cd.textContent='+'+mmss(left);cd.classList.add('over')}
   else{$('cdLab').textContent=S.hold?'HÅLLER · KVAR':'KVAR';cd.textContent=mmss(left);cd.classList.remove('over')}
   $('prog').style.width=started?Math.min(100,Math.max(0,(n-R.s)/Math.max(it.dur,.01)*100))+'%':'0';
-  $('bMain').textContent=started?'Nästa ▶':'Starta nu ▶';$('bMain').title=hasCue()?'':'Mellanslag';
+  $('bMain').textContent=started?'Nästa ▶':'Starta nu ▶';$('bMain').title='Mellanslag';
   const d=nx?NR.s-nx.os:R.s-it.os,dr=$('drift');dr.textContent=Math.round(d)===0?'I tid':sgn(d)+' min mot plan';dr.className='pill'+(Math.round(d)>0?' late':Math.round(d)<0?' early':'')}
  $('bSp').classList.toggle('on',Snd.ready());document.body.classList.toggle('sndon',!!Snd.R.cur);
  /* Ljud/Musik visas alltid när någon punkt har en Spotify-cue, eftersom cuen ligger där */
@@ -286,12 +286,15 @@ let wl=null;$('bWake').onclick=async()=>{try{if(wl){await wl.release();wl=null}e
 document.querySelector('.nowp').addEventListener('click',e=>{if(e.target.closest('#sGo,#sStop'))Snd.space();if(e.target.closest('#sRe'))fmReconnect()});
 const modalOpen=()=>!!document.querySelector('.modal.on')||!$('impWrap').classList.contains('hide');
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'){stopPrev();document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'));return}
- /* snabbknappar: mellanslag = ljud-GO när schemat har ljud-cuer, annars Nästa; H = Håll; ← = föregående punkt */
+ /* Esc stänger en öppen ruta, annars stoppas ljud som spelar */
+ if(e.key==='Escape'){if(modalOpen()){stopPrev();document.querySelectorAll('.modal.on').forEach(m=>m.classList.remove('on'))}else if(Snd.R.cur)Snd.space();return}
+ /* snabbknappar: mellanslag följer schemat. Har pågående punkt en cue som inte spelats (t.ex. när
+    klockan startade punkten) spelas den; annars är mellanslag Nästa, som startar nästa punkts cue.
+    Mellanslag hoppar aldrig fram till en cue på en senare punkt. H = Håll, ← = föregående punkt. */
  if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||modalOpen()||(e.target.closest&&e.target.closest('input,textarea,select')))return;
  const k=e.code==='Space'?'space':e.code==='KeyH'?'hold':e.code==='ArrowLeft'?'back':'';if(!k)return;
- if(k==='space'&&(hasCue()||Snd.R.cur)){e.preventDefault();Snd.space();return}
- if(LV.role==='view')return;
+ if(LV.role==='view'){if(k==='space'&&Snd.R.cur){e.preventDefault();Snd.space()}return}
+ if(k==='space'&&Snd.armed()===S.cur&&S.items[S.cur]&&S.items[S.cur].act!=null){e.preventDefault();Snd.onRowStart(S.cur,true);return}
  e.preventDefault();$(k==='space'?'bMain':k==='hold'?'bHold':'bBack').click()});
 
 /* ---------- redigera punkt ---------- */

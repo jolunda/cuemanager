@@ -21,8 +21,10 @@ PKCE, så ingen klienthemlighet behövs. Schema, cues och inloggning sparas på 
 
 ## Snabbknappar
 
-- **Mellanslag**: Nästa, om schemat saknar ljud-cuer. Har schemat ljud-cuer är mellanslag
-  ljudets GO/stopp, och Nästa trycks med knappen.
+- **Mellanslag**: följer schemat. Har pågående punkt en ljud-cue som inte spelats ännu (t.ex.
+  när klockan startade punkten) spelas den. Annars är mellanslag Nästa, och nästa punkts cue
+  startar. Mellanslag hoppar aldrig fram till en cue längre ner.
+- **Esc**: stoppar ljud som spelar (eller stänger en öppen ruta).
 - **H**: Håll av/på.
 - **←**: tillbaka till föregående punkt (schemat hålls då).
 
